@@ -23,6 +23,8 @@
 </main>
 
 <section id="math" hidden aria-label="Range maths">
+  <div class="mex"><span class="mlab">Examples</span><div id="mPresets" class="cats"></div></div>
+  <div id="mG">
   <div class="mtop"><div><span class="mlab">in</span> <b id="mIn">0</b></div><div class="mres"><span class="mlab">out</span> <b id="mOut">0</b></div></div>
   <svg id="mSlider" class="mslider" tabindex="0" role="slider" aria-label="Representative input, 0 to 100" aria-valuemin="0" aria-valuemax="100"></svg>
   <p id="mNote" class="muted"></p>
@@ -32,11 +34,26 @@
   <h3>Smoothing: each new value glides</h3>
   <svg id="mSmooth" class="mgraph" aria-label="Smoothing ramp over time"></svg>
   <h3>Rules, in the order they apply</h3>
-  <div id="mPresets" class="cats"></div>
   <div id="mStages"></div>
   <h3>As a Max chain</h3>
   <pre id="mChain"></pre>
   <div class="row"><button class="primary" id="mAdd">Add to patch</button><button id="mCopy">Copy</button><span id="mMsg" class="muted" style="align-self:center"></span></div>
+  </div>
+  <div id="mX" hidden>
+  <h2 style="margin:10px 0 2px">Crossfade A and B</h2>
+  <p class="muted">One dial, −100 to 100. Left is all A, right is all B. Pick a law to compare.</p>
+  <div id="xLaws" class="seg"></div>
+  <p id="xWhy"></p>
+  <div class="mtop"><div><span class="mlab">dial</span> <b id="xIn">0</b></div><div><span class="mlab" style="color:var(--xa)">A</span> <b id="xA" style="color:var(--xa)">0</b></div><div><span class="mlab" style="color:var(--xb)">B</span> <b id="xB" style="color:var(--xb)">0</b></div></div>
+  <svg id="xSlider" class="mslider" tabindex="0" role="slider" aria-label="Blend dial, -100 to 100" aria-valuemin="-100" aria-valuemax="100"></svg>
+  <div class="mfields"><label>Mod depth ±<input id="xDepth" type="number" inputmode="decimal" value="25"></label><span id="xSwing" class="muted" style="align-self:center"></span></div>
+  <h3>Levels across the dial</h3>
+  <svg id="xGraph" class="mgraph" aria-label="A and B levels across the dial"></svg>
+  <div class="mkey"><span><i style="background:var(--xa)"></i>A level</span><span><i style="background:var(--xb)"></i>B level</span><span><i style="background:var(--ink3)"></i>how loud together (dotted)</span><span><i style="background:var(--hold)"></i>mod sweep</span></div>
+  <h3>As a Max chain</h3>
+  <pre id="xChain"></pre>
+  <div class="row"><button class="primary" id="xAdd">Add to patch</button><button id="xCopy">Copy</button><span id="xMsg" class="muted" style="align-self:center"></span></div>
+  </div>
 </section>
 
 <p id="status" role="status" aria-live="polite"></p>

@@ -1,7 +1,7 @@
 :root{color-scheme:light dark;
   --paper:light-dark(#F4F1EA,#181715);--paper2:light-dark(#EAE6DC,#211F1C);--sheet:light-dark(#FBFAF6,#24221F);
   --rule:light-dark(#D9D4C9,#3A3732);--ink:light-dark(#1C1B19,#EDE9E0);--ink2:light-dark(#5E5A53,#B5AFA4);--ink3:light-dark(#8C877D,#7E796F);
-  --accent:#C8401A;--buffer:light-dark(#8C877D,#9A958B);--hold:light-dark(#B07A12,#D9A23A);--steps:light-dark(#3F7A4A,#6FB07A);--cap:light-dark(#B3261E,#E0584F);--scale:#C8401A;--smooth:light-dark(#2F5F8A,#79A8D6);--curve:light-dark(#5E5A53,#B5AFA4);--good:light-dark(#3F7A4A,#6FB07A);--maybe:light-dark(#B07A12,#D9A23A);--bad:light-dark(#B3261E,#E0584F);
+  --accent:#C8401A;--buffer:light-dark(#8C877D,#9A958B);--hold:light-dark(#B07A12,#D9A23A);--steps:light-dark(#3F7A4A,#6FB07A);--cap:light-dark(#B3261E,#E0584F);--scale:#C8401A;--smooth:light-dark(#2F5F8A,#79A8D6);--xa:light-dark(#2F5F8A,#79A8D6);--xb:#C8401A;--curve:light-dark(#5E5A53,#B5AFA4);--good:light-dark(#3F7A4A,#6FB07A);--maybe:light-dark(#B07A12,#D9A23A);--bad:light-dark(#B3261E,#E0584F);
   --sans:ui-sans-serif,-apple-system,"Helvetica Neue",Arial,sans-serif;--mono:ui-monospace,Menlo,"SF Mono",monospace;
   --safeb:env(safe-area-inset-bottom,0px);--safet:env(safe-area-inset-top,0px)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -117,3 +117,6 @@ pre{background:var(--paper);border:1px solid var(--rule);padding:10px;margin:6px
 .mfields label{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--ink2)}
 .mfields input{width:96px;padding:8px;font:16px var(--mono)}
 .mrow small{color:var(--ink2);font-size:13px}
+.mex{display:flex;flex-direction:column;gap:2px}
+#xLaws{flex-wrap:wrap}#xLaws button{flex:1 1 45%;min-height:40px;border-left:1px solid var(--rule)}
+.mtop>div{min-width:0}
