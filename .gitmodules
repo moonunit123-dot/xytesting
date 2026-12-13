@@ -1,3 +1,9 @@
 [submodule "source/max-sdk-base"]
 	path = source/max-sdk-base
 	url = https://github.com/Cycling74/max-sdk-base
+[submodule "third_party/max-sdk"]
+	path = third_party/max-sdk
+	url = https://github.com/Cycling74/max-sdk
+[submodule "third_party/min-api"]
+	path = third_party/min-api
+	url = https://github.com/Cycling74/min-api

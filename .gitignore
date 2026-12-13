@@ -19,3 +19,6 @@ log.txt
 .vs
 compile-commands.json
 
+
+# FIELD: the template ignores "tests"; we keep ours
+!/tests/
