@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>Field companion</title>
+<meta name="claude:search" content="A phone-friendly node patcher for sketching Max for Live patches: drag wires from outputs to inputs, and they snap and turn green, amber or red with a reason and a one-tap fix. Lock the patch to play its toggles, sliders and dials and watch values flow. Exports the same JSON, .maxpat and v8 script as the desktop Field lab. Paper-like, minimal; a modular patching sketchbook in the spirit of Audulus and Max.">
+<style>
+/*CSS*/
+</style>
+</head>
+<body>
+<header class="top">
+  <input id="title" aria-label="Patch title" spellcheck="false">
+  <button id="checkBtn" class="pill" aria-label="Check the patch"><i id="checkDot"></i><span id="checkTxt">Check</span></button>
+</header>
+
+<main id="stage" aria-label="Patch canvas">
+  <div id="world"><svg id="wires" aria-hidden="true"></svg><div id="nodes"></div></div>
+  <div id="tip" role="status" hidden></div>
+  <p id="hint">Drag from an output (bottom tab) to an input (top tab). Pinch to zoom, double-tap to fit.</p>
+</main>
+
+<p id="status" role="status" aria-live="polite"></p>
+
+<nav class="bar">
+  <button id="addBtn">+ Node</button>
+  <button id="modBtn">Modules</button>
+  <button id="lockBtn" aria-pressed="false">Play</button>
+  <button id="undoBtn">Undo</button>
+  <button id="exportBtn">Export</button>
+</nav>
+
+<div id="scrim" hidden></div>
+<section id="sheet" aria-modal="true" role="dialog" hidden>
+  <div class="grab"><span></span></div>
+  <div id="sheetBody"></div>
+</section>
+
+<script>
+{
+/*MODULES*/
+/*APP*/
+}
+</script>
+</body>
+</html>

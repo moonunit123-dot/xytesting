@@ -22,3 +22,4 @@ Parent: `../../AGENTS.md` (DEV). Spec: `docs/spec/00_README_oai.md`. Claude is t
 - The library's signatures are reference, not proof. Check installed Max help before relying on one.
 - Installing packages: ask first. The Lab is deliberately dependency-free.
 - Commit inside this repo. Ask before pushing.
+- Phone companion: `tools/companion/` (page, CSS, JS) built by `npm run companion` into `dist/field-companion.html`, published as the private artifact f8bc0799-11aa-4d2c-88e9-0c611dd59e2d. Never edit the dist file by hand: change the source or the Lab modules, rebuild, republish.

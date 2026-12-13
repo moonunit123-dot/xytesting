@@ -1,0 +1,1310 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>Field companion</title>
+<meta name="claude:search" content="A phone-friendly node patcher for sketching Max for Live patches: drag wires from outputs to inputs, and they snap and turn green, amber or red with a reason and a one-tap fix. Lock the patch to play its toggles, sliders and dials and watch values flow. Exports the same JSON, .maxpat and v8 script as the desktop Field lab. Paper-like, minimal; a modular patching sketchbook in the spirit of Audulus and Max.">
+<style>
+:root{color-scheme:light dark;
+  --paper:light-dark(#F4F1EA,#181715);--paper2:light-dark(#EAE6DC,#211F1C);--sheet:light-dark(#FBFAF6,#24221F);
+  --rule:light-dark(#D9D4C9,#3A3732);--ink:light-dark(#1C1B19,#EDE9E0);--ink2:light-dark(#5E5A53,#B5AFA4);--ink3:light-dark(#8C877D,#7E796F);
+  --accent:#C8401A;--good:light-dark(#3F7A4A,#6FB07A);--maybe:light-dark(#B07A12,#D9A23A);--bad:light-dark(#B3261E,#E0584F);
+  --sans:ui-sans-serif,-apple-system,"Helvetica Neue",Arial,sans-serif;--mono:ui-monospace,Menlo,"SF Mono",monospace;
+  --safeb:env(safe-area-inset-bottom,0px);--safet:env(safe-area-inset-top,0px)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.45 var(--sans);overflow:hidden;display:flex;flex-direction:column;
+  -webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;background:var(--sheet);border:1px solid var(--rule);border-radius:2px;min-height:44px;padding:0 14px;cursor:pointer}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+button.primary{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+input,textarea{font:16px var(--sans);color:var(--ink);background:var(--sheet);border:1px solid var(--rule);border-radius:2px;padding:10px;width:100%}
+textarea{font:13px/1.45 var(--mono);min-height:160px;resize:vertical}
+
+.top{display:flex;gap:8px;align-items:center;padding:calc(8px + var(--safet)) 12px 8px;border-bottom:1px solid var(--rule);background:var(--paper)}
+#title{flex:1;border:0;background:transparent;font-weight:650;font-size:18px;padding:8px 0}
+.pill{display:flex;align-items:center;gap:8px;border-radius:22px;padding:0 14px}
+#checkDot{width:10px;height:10px;border-radius:50%;background:var(--good)}
+
+#stage{position:relative;flex:1;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;
+  background-color:var(--paper);background-image:linear-gradient(var(--paper2) 1px,transparent 1px),linear-gradient(90deg,var(--paper2) 1px,transparent 1px)}
+#world{position:absolute;left:0;top:0;transform-origin:0 0}
+#wires{position:absolute;left:0;top:0;width:1px;height:1px;overflow:visible}
+#nodes{position:absolute;left:0;top:0}
+#hint{position:absolute;left:12px;right:12px;bottom:8px;margin:0;font-size:13px;color:var(--ink3);pointer-events:none}
+#tip{position:absolute;max-width:260px;padding:8px 10px;font-size:13px;line-height:1.35;background:var(--sheet);border:1px solid var(--rule);
+  border-left:3px solid var(--good);border-radius:2px;pointer-events:none;box-shadow:0 2px 10px #0002;z-index:5}
+#tip.maybe{border-left-color:var(--maybe)}#tip.bad{border-left-color:var(--bad)}
+
+.node{position:absolute;display:flex;flex-direction:column;align-items:flex-start}
+.node .nm{font-size:11px;line-height:16px;height:16px;color:var(--ink2);white-space:nowrap;padding-right:4px}
+.box{position:relative;background:var(--sheet);border:1px solid var(--ink3);border-radius:2px;font:12px/20px var(--mono);padding:0 8px;white-space:nowrap;color:var(--ink)}
+.box.ui{padding:0;display:flex;align-items:center;justify-content:center}
+.box.msg{background:var(--paper2);border-radius:5px}
+.box.idea{border-style:dashed;font-family:var(--sans);color:var(--ink2)}
+.node.sel .box{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 25%,transparent)}
+.node.off{opacity:.4}
+.port{position:absolute;width:10px;height:4px;background:var(--ink)}
+.port.in{top:-1px}.port.out{bottom:-1px}
+.port.cold{background:var(--sheet);border:1px solid var(--ink)}
+.port.signal{background:repeating-linear-gradient(90deg,var(--ink) 0 2px,transparent 2px 4px)}
+.port.cand-good{box-shadow:0 0 0 3px var(--good)}.port.cand-maybe{box-shadow:0 0 0 3px var(--maybe)}.port.cand-bad{box-shadow:0 0 0 2px color-mix(in srgb,var(--bad) 45%,transparent)}
+.port.snap{transform:scale(1.6)}
+.val{position:absolute;left:calc(100% + 4px);bottom:2px;font:11px var(--mono);color:var(--accent);white-space:nowrap}
+.ghost{opacity:.55}.ghost .box{border-style:dashed;border-color:var(--ink3);background:transparent}.ghost .nm{color:var(--ink3)}
+.flash .box{background:var(--accent)}
+body.lock .port{opacity:.35}
+body.lock .box.ui{border-color:var(--ink)}
+#lockBtn[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff}
+
+#status{margin:0;min-height:22px;padding:2px 12px;font-size:13px;color:var(--ink2);border-top:1px solid var(--rule);background:var(--paper);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;padding:6px 8px calc(6px + var(--safeb));background:var(--paper);border-top:1px solid var(--rule)}
+.bar button{padding:0 4px;font-size:15px}
+
+#scrim{position:fixed;inset:0;background:#0003;z-index:9}
+#sheet{position:fixed;left:0;right:0;bottom:0;max-height:72vh;overflow:auto;background:var(--sheet);border-top:1px solid var(--rule);
+  border-radius:10px 10px 0 0;padding:0 16px calc(18px + var(--safeb));z-index:10;box-shadow:0 -6px 24px #0002;max-width:720px;margin:0 auto}
+.grab{position:sticky;top:0;background:var(--sheet);padding:8px 0 6px;display:flex;justify-content:center}
+.grab span{width:40px;height:4px;border-radius:2px;background:var(--rule)}
+#sheet h2{font-size:20px;line-height:1.2;margin:4px 0 2px}
+#sheet h3{font-size:13px;font-weight:600;color:var(--ink2);margin:16px 0 6px}
+#sheet p{margin:4px 0 8px}
+.muted{color:var(--ink2);font-size:14px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.lane{border-top:1px solid var(--rule);padding:8px 0}
+.lane b{display:block;font-size:12px;font-weight:600;color:var(--ink3)}
+.lane code,pre{font:13px/1.45 var(--mono)}
+pre{background:var(--paper);border:1px solid var(--rule);padding:10px;margin:6px 0;max-height:34vh;overflow:auto;white-space:pre}
+.list{display:flex;flex-direction:column}
+.item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:center;text-align:left;border:0;border-bottom:1px solid var(--rule);border-radius:0;background:transparent;padding:10px 0}
+.item small{grid-column:1/-1;color:var(--ink2);font-size:13px}
+.item code{font:12px var(--mono);color:var(--ink2)}
+.cats{display:flex;gap:6px;overflow-x:auto;padding:4px 0 8px}
+.cats button{flex:none;min-height:36px;border-radius:18px;font-size:14px}
+.cats button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+.verdict{padding:10px 12px;border-left:3px solid var(--good);background:var(--paper);margin:8px 0}
+.verdict.maybe{border-left-color:var(--maybe)}.verdict.bad{border-left-color:var(--bad)}
+.issue{border-left:3px solid var(--maybe);padding:6px 10px;margin:8px 0;background:var(--paper)}
+.issue.bad{border-left-color:var(--bad)}.issue.note{border-left-color:var(--rule)}
+.fix{min-height:40px;font-size:14px;text-align:left}
+.seg{display:flex;gap:0;margin:8px 0}
+.seg button{flex:1;border-radius:0;font-size:14px}.seg button+button{border-left:0}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+.au{font-size:14px;color:var(--ink2)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+</style>
+</head>
+<body>
+<header class="top">
+  <input id="title" aria-label="Patch title" spellcheck="false">
+  <button id="checkBtn" class="pill" aria-label="Check the patch"><i id="checkDot"></i><span id="checkTxt">Check</span></button>
+</header>
+
+<main id="stage" aria-label="Patch canvas">
+  <div id="world"><svg id="wires" aria-hidden="true"></svg><div id="nodes"></div></div>
+  <div id="tip" role="status" hidden></div>
+  <p id="hint">Drag from an output (bottom tab) to an input (top tab). Pinch to zoom, double-tap to fit.</p>
+</main>
+
+<p id="status" role="status" aria-live="polite"></p>
+
+<nav class="bar">
+  <button id="addBtn">+ Node</button>
+  <button id="modBtn">Modules</button>
+  <button id="lockBtn" aria-pressed="false">Play</button>
+  <button id="undoBtn">Undo</button>
+  <button id="exportBtn">Export</button>
+</nav>
+
+<div id="scrim" hidden></div>
+<section id="sheet" aria-modal="true" role="dialog" hidden>
+  <div class="grab"><span></span></div>
+  <div id="sheetBody"></div>
+</section>
+
+<script>
+{
+// ---- library.mjs (inlined from tools/lab) ----
+const { p, entries, lib, UI_SIZE, sendsFloat, takesInt, alias, inletKind, refFromText, idea, entryOf, recipes, recipeState, validState } = (() => {
+// FIELD LAB library: one source of truth for the browser Lab, the .maxpat generator and the tests.
+// Each entry maps one Max object three ways:
+//   max  - the box you type in Max (maxclass + object text)
+//   js   - the same idea written in v8 JavaScript (or why it must stay a Max object)
+//   msg  - what travels down the cable, written the way Max's print would show it
+// Signatures follow the Max 8/9 reference. Verify against installed help before relying on them.
+
+const p = (label, domain = 'message') => ({ label, domain });
+const entries = [];
+const E = (o) => entries.push({ related: [], ...o });
+
+// --- Boxes -----------------------------------------------------------------
+E({ id: 'number', name: 'Integer number box', key: 'I', cat: 'Boxes', maxclass: 'number', syntax: 'number',
+  meaning: 'Shows and sends a whole number. Drag or type to change it.', args: 'Inspector: minimum, maximum.',
+  inputs: [p('value')], outputs: [p('integer')],
+  msg: { in: '60', out: '60' },
+  js: 'outlet(0, Math.trunc(v));  // ints are just numbers in JS',
+  related: ['int', 'scale'] });
+E({ id: 'flonum', name: 'Float number box', key: 'F', cat: 'Boxes', maxclass: 'flonum', syntax: 'flonum',
+  meaning: 'Shows and sends a decimal number.', args: 'Inspector: range and display.',
+  inputs: [p('value')], outputs: [p('float')],
+  msg: { in: '0.735', out: '0.735' },
+  js: 'outlet(0, v);  // JS has one number type; Max sees a float',
+  related: ['float', 'pack', 'scale'] });
+E({ id: 'message', name: 'Message box', key: 'M', cat: 'Boxes', maxclass: 'message', syntax: '1000. 50',
+  meaning: 'Holds a fixed message and sends it when clicked or banged.', args: 'Contents are data, not arguments.',
+  inputs: [p('bang / set')], outputs: [p('message')],
+  msg: { in: 'bang', out: '1000. 50' },
+  js: 'outlet(0, [1000., 50]);  // a list is an array',
+  related: ['pack', 'line~'] });
+E({ id: 'button', name: 'Button', key: 'B', cat: 'Boxes', maxclass: 'button', syntax: 'button',
+  meaning: 'Sends a bang when clicked or when anything arrives.', args: 'None.',
+  inputs: [p('anything')], outputs: [p('bang')],
+  msg: { in: 'anything', out: 'bang' },
+  js: 'outlet(0, "bang");',
+  related: ['metro', 'random', 'float'] });
+E({ id: 'toggle', name: 'Toggle', key: 'T', cat: 'Boxes', maxclass: 'toggle', syntax: 'toggle',
+  meaning: 'Switches between 0 and 1.', args: 'Inspector: non-zero value.',
+  inputs: [p('value / bang')], outputs: [p('integer')],
+  msg: { in: 'bang', out: '1' },
+  js: 'state = state ? 0 : 1;\noutlet(0, state);',
+  related: ['metro', 'gate'] });
+E({ id: 'slider', name: 'Slider', key: 'S', cat: 'Boxes', maxclass: 'slider', syntax: 'slider',
+  meaning: 'Drag to send a number, 0 to 127 by default.', args: 'Inspector: size, minimum, float output.',
+  inputs: [p('value')], outputs: [p('value')],
+  msg: { in: '64', out: '64' },
+  js: 'outlet(0, Math.round(pos * 127));',
+  related: ['scale', 'zmap'] });
+E({ id: 'comment', name: 'Comment', key: 'C', cat: 'Boxes', maxclass: 'comment', syntax: 'Comment',
+  meaning: 'Text on the patch. Does nothing.', args: 'Text.',
+  inputs: [], outputs: [],
+  msg: { in: '-', out: '-' },
+  js: '// a comment',
+  related: [] });
+
+// --- Range -----------------------------------------------------------------
+E({ id: 'scale', name: 'Remap range', key: 'N', cat: 'Range', maxclass: 'newobj', syntax: 'scale 0 127 0. 1.',
+  meaning: 'Maps one range onto another. Values outside the input range go past the output range.',
+  args: 'In min, in max, out min, out max, optional exponent.',
+  inputs: [p('value'), p('in min'), p('in max'), p('out min'), p('out max'), p('exponent')], outputs: [p('value')],
+  msg: { in: '64', out: '0.503937' },
+  js: 'const scale = (v, a, b, c, d) => c + (v - a) / (b - a) * (d - c);',
+  related: ['slider', 'clip', 'zmap', 'flonum'] });
+E({ id: 'clip', name: 'Clamp range', key: 'N', cat: 'Range', maxclass: 'newobj', syntax: 'clip 0. 1.',
+  meaning: 'Holds values inside a range without rescaling.', args: 'Minimum, maximum.',
+  inputs: [p('value'), p('min'), p('max')], outputs: [p('value')],
+  msg: { in: '1.75', out: '1.' },
+  js: 'const clip = (v, lo, hi) => Math.max(lo, Math.min(hi, v));',
+  related: ['scale', 'zmap'] });
+E({ id: 'zmap', name: 'Clipped remap', key: 'N', cat: 'Range', maxclass: 'newobj', syntax: 'zmap 0 127 0. 1.',
+  meaning: 'Remaps and clips to the output range.', args: 'In min, in max, out min, out max.',
+  inputs: [p('value'), p('in min'), p('in max'), p('out min'), p('out max')], outputs: [p('value')],
+  msg: { in: '150', out: '1.' },
+  js: 'clip(scale(v, 0, 127, 0, 1), 0, 1);',
+  related: ['scale', 'clip'] });
+
+// --- Lists -----------------------------------------------------------------
+E({ id: 'pack', name: 'Pack list', key: 'N', cat: 'Lists', maxclass: 'newobj', syntax: 'pack 1000. 50',
+  meaning: 'Left inlet sends the whole list. Right inlet only stores.', args: 'Start value and type per inlet. A decimal point makes it a float.',
+  inputs: [p('target (hot)'), p('time (cold)')], outputs: [p('list')],
+  msg: { in: '500.', out: '500. 50' },
+  js: 'function msg_float(v) {\n  if (inlet === 0) {  // hot\n    a = v;\n    outlet(0, [a, b]);\n  } else {\n    b = v;  // cold: store only\n  }\n}',
+  related: ['pak', 'unpack', 'line~'] });
+E({ id: 'pak', name: 'Pack on any change', key: 'N', cat: 'Lists', maxclass: 'newobj', syntax: 'pak 0. 0.',
+  meaning: 'Any inlet sends the whole list.', args: 'Start value and type per inlet.',
+  inputs: [p('X (hot)'), p('Y (hot)')], outputs: [p('list')],
+  msg: { in: '0.5 (right)', out: '0. 0.5' },
+  js: 'function msg_float(v) {\n  vals[inlet] = v;  // all hot\n  outlet(0, vals);\n}',
+  related: ['pack', 'unpack', 'v8'] });
+E({ id: 'unpack', name: 'Split list', key: 'N', cat: 'Lists', maxclass: 'newobj', syntax: 'unpack f f',
+  meaning: 'Splits a list into one outlet per item, right to left.', args: 'One type per item: f float, i int, s symbol.',
+  inputs: [p('list')], outputs: [p('first'), p('second')],
+  msg: { in: '0.35 0.8', out: '0.8 then 0.35' },
+  js: 'function list(a, b) {\n  outlet(1, b);   // right first,\n  outlet(0, a);   // like Max\n}',
+  related: ['pack', 'pak'] });
+
+// --- Numbers ---------------------------------------------------------------
+E({ id: 'float', name: 'Float store', key: 'N', cat: 'Numbers', maxclass: 'newobj', syntax: 'float 0.5',
+  meaning: 'Stores a float. A bang sends it again.', args: 'Start value.',
+  inputs: [p('value / bang'), p('store')], outputs: [p('float')],
+  msg: { in: 'bang', out: '0.5' },
+  js: 'function bang() { outlet(0, stored); }',
+  related: ['flonum', 'button'] });
+E({ id: 'int', name: 'Integer store', key: 'N', cat: 'Numbers', maxclass: 'newobj', syntax: 'int 60',
+  meaning: 'Stores a whole number. A bang sends it again.', args: 'Start value.',
+  inputs: [p('value / bang'), p('store')], outputs: [p('integer')],
+  msg: { in: 'bang', out: '60' },
+  js: 'function bang() { outlet(0, stored | 0); }',
+  related: ['number', 'random'] });
+E({ id: '*', name: 'Multiply', key: 'N', cat: 'Numbers', maxclass: 'newobj', syntax: '* 0.5',
+  meaning: 'Multiplies. Left is hot, right is stored.', args: 'Right operand. Use a decimal for float maths.',
+  inputs: [p('left (hot)'), p('right (cold)')], outputs: [p('number')],
+  msg: { in: '0.8', out: '0.4' },
+  js: 'outlet(0, v * 0.5);',
+  related: ['expr', '*~'] });
+E({ id: '+', name: 'Add', key: 'N', cat: 'Numbers', maxclass: 'newobj', syntax: '+ 60',
+  meaning: 'Adds an offset.', args: 'Right operand.',
+  inputs: [p('left (hot)'), p('right (cold)')], outputs: [p('number')],
+  msg: { in: '3', out: '63' },
+  js: 'outlet(0, v + 60);',
+  related: ['random', 'int'] });
+E({ id: 'expr', name: 'Expression', key: 'N', cat: 'Numbers', maxclass: 'newobj', syntax: 'expr pow($f1, 2.)',
+  meaning: 'Evaluates a maths expression. $f1 is the first inlet as a float.', args: 'The expression.',
+  inputs: [p('float')], outputs: [p('float')],
+  msg: { in: '0.5', out: '0.25' },
+  js: 'outlet(0, Math.pow(v, 2));',
+  related: ['scale', 'v8'] });
+
+// --- Logic -----------------------------------------------------------------
+E({ id: 'trigger', name: 'Order messages', key: 'N', cat: 'Logic', maxclass: 'newobj', syntax: 't b f',
+  meaning: 'Sends to its outlets right to left, so order is explicit.', args: 'Outlet types: b bang, f float, i int, l list.',
+  inputs: [p('anything')], outputs: [p('bang (second)'), p('float (first)')],
+  msg: { in: '0.75', out: '0.75 then bang' },
+  js: '// JS runs in the order you write it\noutlet(1, v);\noutlet(0, "bang");',
+  related: ['pack', 'float'] });
+E({ id: 'select', name: 'Match values', key: 'N', cat: 'Logic', maxclass: 'newobj', syntax: 'sel 0 1',
+  meaning: 'Bangs the outlet that matches. No match goes out the right.', args: 'Values to match.',
+  inputs: [p('value'), p('match')], outputs: [p('bang 0'), p('bang 1'), p('unmatched')],
+  msg: { in: '1', out: 'bang (outlet 2)' },
+  js: 'const i = [0, 1].indexOf(v);\nif (i < 0) outlet(2, v);      // no match\nelse outlet(i, "bang");',
+  related: ['toggle', 'button'] });
+E({ id: 'gate', name: 'Route or block', key: 'N', cat: 'Logic', maxclass: 'newobj', syntax: 'gate 1',
+  meaning: 'Left picks the outlet (0 closes it). Right is the data.', args: 'Number of outlets.',
+  inputs: [p('open / close'), p('data')], outputs: [p('message')],
+  msg: { in: '1, then 0.5', out: '0.5' },
+  js: '// open = 0 (closed) or outlet number\nif (inlet === 1 && open) outlet(open - 1, v);',
+  related: ['toggle'] });
+E({ id: 'metro', name: 'Repeating bang', key: 'N', cat: 'Logic', maxclass: 'newobj', syntax: 'metro 250',
+  meaning: 'Bangs on a steady interval while on.', args: 'Interval in ms.',
+  inputs: [p('on / off'), p('interval')], outputs: [p('bang')],
+  msg: { in: '1', out: 'bang every 250 ms' },
+  js: 'const t = new Task(() => outlet(0, "bang"));\nt.interval = 250;   // ms\nt.repeat();',
+  related: ['toggle', 'random'] });
+E({ id: 'random', name: 'Random integer', key: 'N', cat: 'Logic', maxclass: 'newobj', syntax: 'random 12',
+  meaning: 'A bang gives a whole number from 0 up to, not including, the limit.', args: 'Upper limit.',
+  inputs: [p('bang'), p('range')], outputs: [p('integer')],
+  msg: { in: 'bang', out: '0 to 11' },
+  js: 'outlet(0, Math.floor(Math.random() * 12));',
+  related: ['metro', '+'] });
+
+// --- Smoothing -------------------------------------------------------------
+E({ id: 'line', name: 'Number ramp', key: 'N', cat: 'Smoothing', maxclass: 'newobj', syntax: 'line 0.',
+  meaning: 'Sends a stream of numbers that glide to a target.', args: 'Start value, optional grain in ms.',
+  inputs: [p('target / list'), p('time'), p('grain')], outputs: [p('number'), p('done')],
+  msg: { in: '1. 500', out: '0. 0.1 0.2 … 1.' },
+  js: '// use a Task stepping toward the target every grain ms',
+  related: ['pack', 'flonum'] });
+E({ id: 'line~', name: 'Signal ramp', key: 'N', cat: 'Smoothing', maxclass: 'newobj', syntax: 'line~',
+  meaning: 'Glides a signal smoothly to a target, sample by sample.', args: 'Optional start value.',
+  inputs: [p('target / list'), p('time')], outputs: [p('ramp', 'signal'), p('done')],
+  msg: { in: '1000. 50', out: 'signal (ramp over 50 ms)' },
+  js: '// stays in MSP. v8 sends the list,\n// line~ does the audio-rate ramp\noutlet(0, [target, 50]);',
+  related: ['pack', 'lores~', '*~'] });
+
+// --- Signal ----------------------------------------------------------------
+E({ id: 'sig~', name: 'Number to signal', key: 'N', cat: 'Signal', maxclass: 'newobj', syntax: 'sig~ 0.5',
+  meaning: 'Turns a number into a steady signal.', args: 'Start value.',
+  inputs: [p('number')], outputs: [p('signal', 'signal')],
+  msg: { in: '0.75', out: 'signal 0.75' },
+  js: '// stays in MSP: JS never runs at audio rate',
+  related: ['*~', 'flonum'] });
+E({ id: 'snapshot~', name: 'Signal to number', key: 'N', cat: 'Signal', maxclass: 'newobj', syntax: 'snapshot~ 50',
+  meaning: 'Reports a signal as numbers at an interval.', args: 'Interval in ms.',
+  inputs: [p('signal / bang', 'mixed'), p('interval')], outputs: [p('float')],
+  msg: { in: 'signal', out: '0.4213 every 50 ms' },
+  js: '// stays in MSP; its output can feed v8 as floats',
+  related: ['flonum', 'print'] });
+E({ id: '*~', name: 'Signal multiply', key: 'N', cat: 'Signal', maxclass: 'newobj', syntax: '*~ 0.5',
+  meaning: 'Multiplies audio by a gain.', args: 'Start gain.',
+  inputs: [p('audio', 'signal'), p('gain', 'mixed')], outputs: [p('audio', 'signal')],
+  msg: { in: 'signal + 0.5', out: 'signal (−6 dB)' },
+  js: '// stays in MSP (or gen~: out1 = in1 * in2;)',
+  related: ['line~', 'plugin~'] });
+E({ id: 'lores~', name: 'Resonant low-pass', key: 'N', cat: 'Signal', maxclass: 'newobj', syntax: 'lores~ 1000. 0.2',
+  meaning: 'Stock low-pass filter. Resonance is 0 to 1, not Q.', args: 'Cutoff Hz, resonance. Keep resonance under 0.8 here.',
+  inputs: [p('audio', 'signal'), p('cutoff Hz', 'mixed'), p('resonance', 'mixed')], outputs: [p('filtered', 'signal')],
+  msg: { in: 'signal, 1000., 0.2', out: 'signal' },
+  js: '// stays in MSP',
+  related: ['line~', 'plugin~', '*~'] });
+
+// --- Ableton ---------------------------------------------------------------
+E({ id: 'plugin~', name: 'Audio in from Live', key: 'N', cat: 'Ableton', maxclass: 'newobj', syntax: 'plugin~',
+  meaning: 'Brings the track audio into a Max for Live audio effect.', args: 'Stereo by default.',
+  inputs: [], outputs: [p('left', 'signal'), p('right', 'signal')],
+  msg: { in: '-', out: 'signal, signal' },
+  js: '// device I/O stays native',
+  related: ['lores~', 'plugout~'] });
+E({ id: 'plugout~', name: 'Audio out to Live', key: 'N', cat: 'Ableton', maxclass: 'newobj', syntax: 'plugout~',
+  meaning: 'Sends audio back to the track.', args: 'Stereo by default.',
+  inputs: [p('left', 'signal'), p('right', 'signal')], outputs: [],
+  msg: { in: 'signal, signal', out: '-' },
+  js: '// device I/O stays native',
+  related: ['plugin~', '*~'] });
+E({ id: 'live.dial', name: 'Live dial', key: 'N', cat: 'Ableton', maxclass: 'live.dial', syntax: 'live.dial',
+  meaning: 'A dial Live can automate and map.', args: 'Inspector: range, unit, type, start value.',
+  inputs: [p('value')], outputs: [p('value'), p('normalised')],
+  msg: { in: '0.5', out: '1000. and 0.5' },
+  js: '// the dial stays a box;\n// v8 can listen to its parameter',
+  related: ['pack', 'scale'] });
+E({ id: 'live.remote~', name: 'Drive a Live parameter', key: 'N', cat: 'Ableton', maxclass: 'newobj', syntax: 'live.remote~',
+  meaning: 'Takes over a mapped parameter. Can override its automation.', args: 'Send it an id. Check normalised mode in installed help.',
+  inputs: [p('control', 'mixed'), p('id')], outputs: [],
+  msg: { in: 'id 42, then 0.5', out: '-' },
+  js: '// v8 finds the id with LiveAPI,\n// the box does the driving\noutlet(1, "id", paramId);',
+  related: ['line~', 'v8'] });
+
+// --- Debug -----------------------------------------------------------------
+E({ id: 'print', name: 'Print to console', key: 'N', cat: 'Debug', maxclass: 'newobj', syntax: 'print FIELD',
+  meaning: 'Writes every message to the Max console.', args: 'Optional label.',
+  inputs: [p('anything')], outputs: [],
+  msg: { in: '0.5 100', out: 'FIELD: 0.5 100' },
+  js: 'post("FIELD:", v, "\\n");',
+  related: ['pack', 'flonum'] });
+E({ id: 'udpsend', name: 'Send OSC', key: 'N', cat: 'Network', maxclass: 'newobj', syntax: 'udpsend 127.0.0.1 7401',
+  meaning: 'Sends messages as OSC over UDP. Messages starting with / become OSC addresses.', args: 'Host, port.',
+  inputs: [p('anything')], outputs: [],
+  msg: { in: '/xy 0.5 0.25', out: 'UDP packet' },
+  js: '// v8 has no sockets; send to udpsend',
+  related: ['udpreceive', 'prepend'] });
+E({ id: 'udpreceive', name: 'Receive OSC', key: 'N', cat: 'Network', maxclass: 'newobj', syntax: 'udpreceive 7400',
+  meaning: 'Listens on a UDP port and turns OSC into Max messages.', args: 'Port.',
+  inputs: [p('port')], outputs: [p('message')],
+  msg: { in: 'UDP packet', out: '/xy 0.5 0.25' },
+  js: '// v8 has no sockets; feed v8 from udpreceive',
+  related: ['udpsend', 'route'] });
+E({ id: 'route', name: 'Route by first word', key: 'N', cat: 'Logic', maxclass: 'newobj', syntax: 'route /xy /msg',
+  meaning: 'Sends a message out the outlet matching its first word, minus that word.', args: 'Words to match.',
+  inputs: [p('anything'), p('words')], outputs: [p('match 1'), p('match 2'), p('unmatched')],
+  msg: { in: '/xy 0.5 0.25', out: '0.5 0.25 (outlet 1)' },
+  js: 'function anything() {\n  if (messagename === "/xy")\n    outlet(0, arrayfromargs(arguments));\n}',
+  related: ['udpreceive', 'select'] });
+E({ id: 'prepend', name: 'Add a first word', key: 'N', cat: 'Lists', maxclass: 'newobj', syntax: 'prepend xy',
+  meaning: 'Puts a word in front of every message.', args: 'The word.',
+  inputs: [p('anything'), p('word')], outputs: [p('message')],
+  msg: { in: '0.5 0.25', out: 'xy 0.5 0.25' },
+  js: 'outlet(0, ["xy"].concat(args));',
+  related: ['route', 'v8'] });
+
+// --- Scripts ---------------------------------------------------------------
+E({ id: 'v8', name: 'JavaScript', key: 'N', cat: 'Scripts', maxclass: 'newobj', syntax: 'v8 xy_spike.js',
+  meaning: 'Runs a JavaScript file. Message names call functions of the same name.', args: 'Script file. The script declares inlets and outlets.',
+  inputs: [p('message')], outputs: [p('message'), p('message')],
+  msg: { in: 'xy 0.5 0.25', out: '0.5 and 0.25' },
+  js: 'inlets = 1;\noutlets = 2;\nfunction xy(x, y) {\n  outlet(1, y);\n  outlet(0, x);\n}',
+  related: ['pak', 'v8ui', 'prepend'] });
+E({ id: 'v8ui', name: 'JavaScript UI', key: 'N', cat: 'Scripts', maxclass: 'v8ui', syntax: 'v8ui field_ui.js',
+  meaning: 'Draws a custom control with mgraphics and gets mouse events.', args: 'Script file.',
+  inputs: [p('message')], outputs: [p('message')],
+  msg: { in: 'set 0.5 0.5', out: 'xy 0.5 0.5' },
+  js: 'function ondrag(x, y) {\n  const w = box.rect[2], h = box.rect[3];\n  outlet(0, "xy", x / w, 1 - y / h);\n}',
+  related: ['v8'] });
+E({ id: 'gen~', name: 'Custom DSP', key: 'N', cat: 'Scripts', maxclass: 'newobj', syntax: 'gen~',
+  meaning: 'Compiled audio processing written in GenExpr or a gen patch.', args: 'Ports come from the gen patch.',
+  inputs: [p('audio', 'signal')], outputs: [p('audio', 'signal')],
+  msg: { in: 'signal', out: 'signal' },
+  js: '// GenExpr, not JS: out1 = in1 * 0.5;',
+  related: ['*~'] });
+
+const lib = Object.fromEntries(entries.map((e) => [e.id, e]));
+
+// Default sizes of Max's UI objects [width, height], so the Lab draws them and Build places them alike.
+const UI_SIZE = { toggle: [24, 24], button: [24, 24], slider: [20, 100], number: [50, 22], flonum: [56, 22], 'live.dial': [44, 48], v8ui: [64, 64] };
+
+// Does this box send decimals? Used to warn when floats land in whole-number boxes.
+const sendsFloat = (n) => {
+  if (['flonum', 'float', 'line', 'expr', 'live.dial', 'snapshot~'].includes(n.ref)) return true;
+  if (['scale', 'zmap', 'clip', '*', '+', 'pack', 'pak'].includes(n.ref)) return /\d\.|\.\d/.test(n.syntax.split(/\s+/).slice(1).join(' '));
+  return false;
+};
+const takesInt = (n) => n.ref === 'number' || n.ref === 'int';
+
+// Objects whose ports depend on their arguments, e.g. [unpack f f f] has three outlets.
+const words = (t) => String(t || '').trim().split(/\s+/).slice(1);
+const TYPE = { b: 'bang', f: 'float', i: 'int', l: 'list', s: 'symbol', a: 'anything' };
+const vary = {
+  pack: (a) => ({ inputs: (a.length ? a : ['0', '0']).map((v, i) => p(i ? 'item (cold)' : 'item (hot)')) }),
+  pak: (a) => ({ inputs: (a.length ? a : ['0', '0']).map((v, i) => p('item (hot)')) }),
+  unpack: (a) => ({ outputs: (a.length ? a : ['0', '0']).map(() => p('item')) }),
+  trigger: (a) => ({ outputs: (a.length ? a : ['b', 'b']).map((v, i, all) => p(`${TYPE[v] || v} (${ordinal(all.length - i)})`)) }),
+  select: (a) => ({ inputs: a.length > 1 ? [p('value')] : [p('value'), p('match')], outputs: [...(a.length ? a : ['0']).map((v) => p(`bang on ${v}`)), p('no match')] }),
+  route: (a) => ({ outputs: [...(a.length ? a : ['0']).map((v) => p(`${v}`)), p('no match')] }),
+  gate: (a) => ({ outputs: Array.from({ length: Math.max(1, +a[0] || 1) }, (_, i) => p(`out ${i + 1}`)) }),
+  expr: (a) => { const m = [...a.join(' ').matchAll(/\$[fis](\d+)/g)].map((x) => +x[1]); const n = Math.max(1, ...m); return { inputs: Array.from({ length: n }, (_, i) => p(`$${i + 1}${i ? ' (cold)' : ' (hot)'}`)) }; },
+};
+const ordinal = (n) => ['', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth'][n] || n + 'th';
+
+// First word typed in a box -> library entry ("t" -> trigger, "sel" -> select).
+const alias = Object.fromEntries(entries.filter((e) => e.maxclass === 'newobj').map((e) => [e.syntax.split(/\s+/)[0], e.id]));
+Object.assign(alias, { trigger: 'trigger', select: 'select', t: 'trigger', sel: 'select' });
+// Hot inlets make a box send; cold ones only store. Signal inlets just flow.
+const inletKind = (port, i) => port.domain === 'signal' ? 'signal' : /\(hot\)/.test(port.label) ? 'hot' : /\(cold\)/.test(port.label) || i > 0 ? 'cold' : 'hot';
+const refFromText = (text) => alias[String(text).trim().split(/\s+/)[0]];
+
+// Concept nodes: user ideas with no Max object yet.
+const idea = (n) => ({ id: 'idea', name: 'Idea', key: '?', cat: 'Idea', maxclass: 'comment', syntax: n.syntax,
+  meaning: n.desc || 'Your idea. No Max object chosen yet.', args: '-', inputs: [p('idea', 'concept')], outputs: [p('idea', 'concept')],
+  msg: { in: '-', out: '-' }, js: '// to decide', related: [] });
+const entryOf = (n) => { const e = lib[n.ref]; if (!e) return idea(n); return vary[e.id] ? { ...e, ...vary[e.id](words(n.syntax)) } : e; };
+
+// Recipes: [ref, x, y, name?, syntax?] and links [from, outlet, to, inlet] (zero-based).
+const recipes = [
+  { name: 'LP-01 stereo low-pass', desc: 'Two dials with their own ramps, two stock filters and a stereo trim. Set ranges in the dial Inspector. The trim is not a limiter.',
+    items: [['live.dial', 30, 20, 'Frequency dial'], ['live.dial', 220, 20, 'Resonance dial'], ['pack', 30, 105, 'Frequency target', 'pack 1000. 50'], ['pack', 220, 105, 'Resonance target', 'pack 0.2 50'], ['line~', 30, 190, 'Frequency glide', 'line~ 1000.'], ['line~', 220, 190, 'Resonance glide', 'line~ 0.2'], ['plugin~', 430, 105, 'Audio in from Live'], ['lores~', 150, 300, 'Left filter'], ['lores~', 430, 300, 'Right filter'], ['*~', 150, 390, 'Left trim', '*~ 0.5'], ['*~', 430, 390, 'Right trim', '*~ 0.5'], ['plugout~', 290, 480, 'Audio out to Live']],
+    links: [[0, 0, 2, 0], [1, 0, 3, 0], [2, 0, 4, 0], [3, 0, 5, 0], [4, 0, 7, 1], [4, 0, 8, 1], [5, 0, 7, 2], [5, 0, 8, 2], [6, 0, 7, 0], [6, 1, 8, 0], [7, 0, 9, 0], [8, 0, 10, 0], [9, 0, 11, 0], [10, 0, 11, 1]] },
+  { name: 'XY from the Lab', desc: 'OSC from the Lab pad arrives on port 7400, goes through the v8 adapter and is echoed back on 7401. Put src/max on the Max search path for xy_spike.js.',
+    items: [['udpreceive', 30, 25], ['route', 30, 125, 'Pick /xy', 'route /xy'], ['prepend', 30, 225, 'Name it xy', 'prepend xy'], ['v8', 30, 325, 'XY adapter', 'v8 xy_spike.js'], ['flonum', 30, 445, 'X'], ['flonum', 250, 445, 'Y'], ['pak', 30, 555, 'Pair'], ['prepend', 30, 655, 'Address', 'prepend /xy/out'], ['udpsend', 30, 755], ['print', 290, 225, 'Console', 'print LAB']],
+    links: [[0, 0, 1, 0], [1, 0, 2, 0], [2, 0, 3, 0], [3, 0, 4, 0], [3, 1, 5, 0], [4, 0, 6, 0], [5, 0, 6, 1], [6, 0, 7, 0], [7, 0, 8, 0], [1, 1, 9, 0]] },
+  { name: 'Normalise MIDI', desc: 'Turn a 0 to 127 slider into 0 to 1.',
+    items: [['slider', 40, 20], ['scale', 40, 170], ['flonum', 40, 250]], links: [[0, 0, 1, 0], [1, 0, 2, 0]] },
+  { name: 'Smooth a value', desc: 'Target and stored time go to a signal ramp. The right inlet changes time without sending.',
+    items: [['flonum', 30, 30, 'Target'], ['flonum', 250, 30, 'Time ms'], ['pack', 110, 155, 'Target and time', 'pack 0. 50.'], ['line~', 110, 280]],
+    links: [[0, 0, 2, 0], [1, 0, 2, 1], [2, 0, 3, 0]] },
+  { name: 'XY pair', desc: 'Either number updates the whole pair.',
+    items: [['flonum', 30, 30, 'X'], ['flonum', 250, 30, 'Y'], ['pak', 130, 155], ['print', 130, 280]],
+    links: [[0, 0, 2, 0], [1, 0, 2, 1], [2, 0, 3, 0]] },
+  { name: 'Random notes', desc: 'Note numbers 60 to 71. Not in a scale and not sent as MIDI.',
+    items: [['button', 40, 25], ['random', 40, 140], ['+', 40, 255], ['number', 40, 370]], links: [[0, 0, 1, 0], [1, 0, 2, 0], [2, 0, 3, 0]] },
+  { name: 'Repeating trigger', desc: 'A toggle starts and stops a steady bang.',
+    items: [['toggle', 40, 30], ['metro', 40, 155], ['button', 40, 280]], links: [[0, 0, 1, 0], [1, 0, 2, 0]] },
+  { name: 'Curve a value', desc: 'Square a 0 to 1 value for a gentle start.',
+    items: [['flonum', 40, 30], ['expr', 40, 155], ['flonum', 40, 280]], links: [[0, 0, 1, 0], [1, 0, 2, 0]] },
+  { name: 'Smooth audio gain', desc: 'A signal ramp drives the gain. Audio travels separately.',
+    items: [['flonum', 30, 30], ['pack', 30, 150, 'Gain and time', 'pack 0. 50'], ['line~', 30, 270], ['plugin~', 270, 150], ['*~', 270, 390, 'Gain stage', '*~'], ['plugout~', 270, 510]],
+    links: [[0, 0, 1, 0], [1, 0, 2, 0], [2, 0, 4, 1], [3, 0, 4, 0], [4, 0, 5, 0]] },
+];
+
+// Turn a recipe into Lab state nodes/edges (used by the Lab and by tests).
+function recipeState(r, start = 1) {
+  let next = start;
+  const nodes = r.items.map(([ref, x, y, name, syntax]) => ({ id: next++, ref, x, y, name: name || lib[ref].name, syntax: syntax ?? lib[ref].syntax, desc: '', on: true }));
+  const edges = r.links.map(([a, o, b, i]) => ({ a: nodes[a].id, o, b: nodes[b].id, i, on: true }));
+  return { nodes, edges, next, title: r.name, desc: r.desc };
+}
+
+function validState(s) {
+  return !!s && Array.isArray(s.nodes) && Array.isArray(s.edges) && Array.isArray(s.notes) && Array.isArray(s.collection) && Number.isInteger(s.next)
+    && s.nodes.every((n) => n && typeof n.id === 'number' && typeof n.name === 'string' && typeof n.syntax === 'string' && Number.isFinite(n.x) && Number.isFinite(n.y) && (n.ref === 'idea' || lib[n.ref]))
+    && new Set(s.nodes.map((n) => n.id)).size === s.nodes.length
+    && s.edges.every((e) => s.nodes.some((n) => n.id === e.a) && s.nodes.some((n) => n.id === e.b) && Number.isInteger(e.o) && Number.isInteger(e.i))
+    && s.notes.every((n) => typeof n.text === 'string' && typeof n.kind === 'string')
+    && s.collection.every((n) => typeof n.text === 'string' && typeof n.title === 'string');
+}
+
+return { p, entries, lib, UI_SIZE, sendsFloat, takesInt, alias, inletKind, refFromText, idea, entryOf, recipes, recipeState, validState };
+})();
+// ---- rules.mjs (inlined from tools/lab) ----
+const { outRange, inRange, rateCable, suggestNext } = (() => {
+// Cable rules: how sensible is a connection, why, and what would fix it.
+// Pure functions shared by the Lab (colours, snapping, suggestions) and the checker (Build).
+//   rateCable(state, a, o, b, i)  -> { level: 'good' | 'maybe' | 'bad', reasons[], fixes[] }
+//   suggestNext(node, outlet)     -> [{ ref, syntax, why }]  boxes worth adding after this outlet
+// A fix is one of: { label, insert: {ref, syntax} }  put a box in the cable
+//                  { label, retext: {id, syntax} }   change a box's text
+//                  { label, swap: {id, ref, syntax} } replace a box with another object
+
+
+const args = (n) => n.syntax.trim().split(/\s+/).slice(1).map(Number);
+const fmt = (v) => (Number.isInteger(v) ? String(v) : String(+v.toFixed(3)));
+
+// What range of numbers comes out of an outlet, if we can tell. [min, max, isInt]
+function outRange(state, n, o, depth = 0) {
+  if (!n || depth > 6) return null;
+  const a = args(n);
+  switch (n.ref) {
+    case 'slider': return [0, 127, true];
+    case 'toggle': return [0, 1, true];
+    case 'random': return Number.isFinite(a[0]) ? [0, a[0] - 1, true] : null;
+    case 'scale': case 'zmap': return a.length >= 4 && a.every(Number.isFinite) ? [Math.min(a[2], a[3]), Math.max(a[2], a[3]), !sendsFloat(n)] : null;
+    case 'clip': return a.length >= 2 ? [a[0], a[1], !sendsFloat(n)] : null;
+    case 'live.dial': return o === 1 ? [0, 1, false] : null;
+    case 'number': case 'flonum': case 'int': case 'float': {
+      // a number box passes on what it's fed; whole-number boxes drop the decimals
+      const src = state.edges.find((e) => e.b === n.id && e.i === 0 && e.on !== false);
+      const r = src && outRange(state, state.nodes.find((x) => x.id === src.a), src.o, depth + 1);
+      if (!r) return null;
+      return takesInt(n) ? [Math.trunc(r[0]), Math.trunc(r[1]), true] : r;
+    }
+    case '+': { const src = state.edges.find((e) => e.b === n.id && e.i === 0); const r = src && outRange(state, state.nodes.find((x) => x.id === src.a), src.o, depth + 1); return r && Number.isFinite(a[0]) ? [r[0] + a[0], r[1] + a[0], r[2]] : null; }
+    case '*': { const src = state.edges.find((e) => e.b === n.id && e.i === 0); const r = src && outRange(state, state.nodes.find((x) => x.id === src.a), src.o, depth + 1); return r && Number.isFinite(a[0]) ? [r[0] * a[0], r[1] * a[0], r[2] && Number.isInteger(a[0])] : null; }
+    default: return null;
+  }
+}
+
+// What an inlet expects, where it matters. [min, max, unit, typical low, typical high]
+function inRange(n, i) {
+  const map = {
+    metro: { 1: [1, 60000, 'ms', 1000, 50] },
+    'line~': { 1: [0, 60000, 'ms', 0, 500] },
+    'lores~': { 1: [20, 20000, 'Hz', 200, 8000], 2: [0, 1, '', 0, 0.8] },
+    '*~': { 1: [0, 1, 'gain', 0, 1] },
+    'live.remote~': { 0: [0, 1, 'normalised', 0, 1] },
+    'sig~': {},
+  };
+  return map[n.ref]?.[i] || null;
+}
+
+// Path from `from` to `to` along enabled cables? (for feedback loops)
+function reaches(state, from, to, seen = new Set()) {
+  if (from === to) return true;
+  if (seen.has(from)) return false;
+  seen.add(from);
+  return state.edges.some((e) => e.a === from && e.on !== false && reaches(state, e.b, to, seen));
+}
+
+const upstreamScale = (state, n, depth = 0) => {
+  if (!n || depth > 4) return null;
+  if (n.ref === 'scale' || n.ref === 'zmap') return n;
+  const src = state.edges.find((e) => e.b === n.id && e.i === 0);
+  return src ? upstreamScale(state, state.nodes.find((x) => x.id === src.a), depth + 1) : null;
+};
+
+function rateCable(state, a, o, b, i, { existing = false } = {}) {
+  const reasons = [], fixes = [];
+  let level = 'good';
+  const worse = (l) => { if (l === 'bad' || (l === 'maybe' && level === 'good')) level = l; };
+  if (!a || !b) return { level: 'bad', reasons: ['A box is missing.'], fixes };
+  if (a.id === b.id) return { level: 'bad', reasons: ['A box cabled to itself.'], fixes };
+  const ea = entryOf(a), eb = entryOf(b), out = ea.outputs[o], inp = eb.inputs[i];
+  if (!out) return { level: 'bad', reasons: [`${a.name} has no outlet ${o + 1}.`], fixes };
+  if (!inp) return { level: 'bad', reasons: [`${b.name} has no inlet ${i + 1}.`], fixes };
+  if (!existing && state.edges.some((e) => e.a === a.id && e.o === o && e.b === b.id && e.i === i)) return { level: 'bad', reasons: ['That cable is already there.'], fixes };
+
+  // 1. audio vs messages
+  if (out.domain === 'signal' && inp.domain === 'message') {
+    worse('bad'); reasons.push(`${a.name} sends audio; this inlet takes numbers.`);
+    fixes.push({ label: 'Read the audio as numbers: add [snapshot~ 50]', insert: { ref: 'snapshot~', syntax: 'snapshot~ 50' } });
+  }
+  if (out.domain === 'message' && inp.domain === 'signal') {
+    worse('bad'); reasons.push(`This inlet takes audio; ${a.name} sends numbers.`);
+    fixes.push({ label: 'Smooth numbers into audio: add [line~]', insert: { ref: 'line~', syntax: 'line~' } }, { label: 'Hold numbers as audio: add [sig~]', insert: { ref: 'sig~', syntax: 'sig~' } });
+  }
+  if (level === 'bad') return { level, reasons, fixes };
+
+  const kind = inletKind(inp, i);
+  // 2. decimals into whole numbers
+  if (i === 0 && sendsFloat(a) && takesInt(b)) {
+    worse('maybe'); reasons.push(`${a.name} sends decimals; ${b.name} keeps whole numbers only, so 0.7 becomes 0.`);
+    if (b.ref === 'number') fixes.push({ label: 'Swap it for a float box [flonum]', swap: { id: b.id, ref: 'flonum', syntax: 'flonum' } });
+  }
+  // 3. ranges
+  const r = outRange(state, a, o), want = inRange(b, i);
+  if (r && want) {
+    const [lo, hi] = r, [min, max, unit, tLo, tHi] = want;
+    const units = unit ? ' ' + unit : '';
+    if (hi < min || lo > max) {
+      worse('maybe'); reasons.push(`${a.name} gives ${fmt(lo)} to ${fmt(hi)}, but this inlet wants ${fmt(min)} to ${fmt(max)}${units}.`);
+    } else if (hi - lo < (tLo > tHi ? tLo - tHi : tHi - tLo) / 20) {
+      worse('maybe'); reasons.push(`${a.name} only moves ${fmt(lo)} to ${fmt(hi)}: a tiny part of the useful ${fmt(Math.min(tLo, tHi))} to ${fmt(Math.max(tLo, tHi))}${units}.`);
+    } else if (lo < min || hi > max) {
+      worse('maybe'); reasons.push(`${a.name} goes ${fmt(lo)} to ${fmt(hi)}, past this inlet's ${fmt(min)} to ${fmt(max)}${units}.`);
+    }
+    if (level === 'maybe') {
+      const sc = upstreamScale(state, a);
+      const target = `${fmt(tLo)}${Number.isInteger(tLo) ? '' : ''} ${fmt(tHi)}`;
+      if (sc) { const p = sc.syntax.split(/\s+/); fixes.push({ label: `Change ${sc.name} to [${p[0]} ${p[1]} ${p[2]} ${target}]`, retext: { id: sc.id, syntax: `${p[0]} ${p[1]} ${p[2]} ${target}` } }); }
+      else fixes.push({ label: `Add [scale ${fmt(lo)} ${fmt(hi)} ${target}]`, insert: { ref: 'scale', syntax: `scale ${fmt(lo)} ${fmt(hi)} ${target}` } });
+    }
+  }
+  // 4. cold inlet with nothing on the hot one
+  if (kind === 'cold' && out.domain !== 'signal' && !state.edges.some((e) => e.b === b.id && inletKind(eb.inputs[e.i] || { label: '', domain: 'message' }, e.i) === 'hot')) {
+    worse('maybe'); reasons.push(`Inlet ${i + 1} is cold: ${b.name} stores this but won't send until something reaches its hot inlet.`);
+  }
+  // 5. feedback loop
+  if (reaches(state, b.id, a.id)) { worse('maybe'); reasons.push('This makes a loop. Max can run out of stack unless something (like [deferlow] or a gate) breaks it.'); }
+
+  if (level === 'good' && out.domain === 'signal') reasons.push('Audio flows into this inlet continuously.');
+  else if (level === 'good') reasons.push(kind === 'hot' ? `Hot inlet: ${b.name} sends as soon as this arrives.` : kind === 'signal' ? 'Audio into an audio inlet.' : `Cold inlet: stored until ${b.name}'s hot inlet fires.`);
+  return { level, reasons, fixes };
+}
+
+// Boxes worth adding after an outlet: shown as faded suggestions.
+const NEXT = {
+  slider: [['scale', 'scale 0 127 0. 1.', 'make it 0 to 1'], ['number', 'number', 'see the value']],
+  toggle: [['metro', 'metro 250', 'start a pulse'], ['gate', 'gate 1', 'open a gate']],
+  metro: [['button', 'button', 'see the pulse'], ['random', 'random 12', 'a random number each pulse']],
+  button: [['random', 'random 12', 'a random number'], ['metro', 'metro 250', 'start a pulse']],
+  random: [['+', '+ 60', 'shift the range'], ['number', 'number', 'see the value']],
+  scale: [['flonum', 'flonum', 'see the value'], ['pack', 'pack 0. 50', 'pair with a time for a ramp']],
+  zmap: [['flonum', 'flonum', 'see the value'], ['pack', 'pack 0. 50', 'pair with a time for a ramp']],
+  flonum: [['pack', 'pack 0. 50', 'pair with a time for a ramp'], ['scale', 'scale 0. 1. 0. 127.', 'change the range']],
+  number: [['scale', 'scale 0 127 0. 1.', 'make it 0 to 1'], ['pack', 'pack 0 50', 'pair with a time']],
+  pack: [['line~', 'line~', 'ramp it smoothly (audio)'], ['line', 'line 0.', 'ramp it (numbers)']],
+  pak: [['print', 'print XY', 'log it'], ['unpack', 'unpack f f', 'split it again']],
+  'line~': [['*~', '*~', 'use it as a level'], ['snapshot~', 'snapshot~ 50', 'watch it as numbers']],
+  'live.dial': [['pack', 'pack 0. 50', 'pair with a time for a ramp'], ['scale', 'scale 0. 1. 20. 20000.', 'map to Hz']],
+  'plugin~': [['*~', '*~ 0.5', 'set the level'], ['lores~', 'lores~ 1000. 0.2', 'filter it']],
+  '*~': [['plugout~', 'plugout~', 'send it to Live'], ['snapshot~', 'snapshot~ 50', 'watch the level']],
+  'lores~': [['*~', '*~ 0.5', 'trim the level'], ['plugout~', 'plugout~', 'send it to Live']],
+  udpreceive: [['route', 'route /xy', 'pick one address'], ['print', 'print OSC', 'log everything']],
+  route: [['prepend', 'prepend xy', 'name it'], ['unpack', 'unpack f f', 'split the values']],
+};
+function suggestNext(n, o) {
+  const e = entryOf(n), out = e.outputs[o];
+  if (!out) return [];
+  const list = NEXT[n.ref] || (out.domain === 'signal' ? NEXT['line~'] : [['print', 'print', 'log it'], ['flonum', 'flonum', 'see the value']]);
+  return list.map(([ref, syntax, why]) => ({ ref, syntax, why }));
+}
+
+return { outRange, inRange, rateCable, suggestNext };
+})();
+// ---- patch.mjs (inlined from tools/lab) ----
+const { nid, toMaxpat, checkPatch, toV8Builder, messageTrace, contextText } = (() => {
+// Lab state -> Max. Pure functions, no DOM and no Node APIs, so the browser and the CLI share them.
+//   toMaxpat(state)      real .maxpat JSON (patcher.boxes / patcher.lines)
+//   checkPatch(state)    structural check: ids, endpoints, port ranges, domains
+//   toV8Builder(state)   the same patch as v8 patcher-scripting code
+//   messageTrace(state)  each cable written as the message it carries
+
+
+
+const UI = new Set(['number', 'flonum', 'message', 'button', 'toggle', 'slider', 'comment', 'live.dial', 'v8ui']);
+const nid = (n) => 'N' + String(n.id).padStart(3, '0');
+const boxId = (n) => 'obj-' + n.id;
+const escapeText = (t) => t.replace(/([,;])/g, '\\$1');
+const live = (state) => {
+  const nodes = state.nodes.filter((n) => n.on !== false);
+  const ids = new Set(nodes.map((n) => n.id));
+  return { nodes, edges: state.edges.filter((e) => e.on !== false && ids.has(e.a) && ids.has(e.b)) };
+};
+
+function toMaxpat(state) {
+  const { nodes, edges } = live(state);
+  const boxes = nodes.map((n) => {
+    const e = entryOf(n);
+    const cls = n.ref === 'idea' ? 'comment' : e.maxclass;
+    const box = {
+      id: boxId(n), maxclass: cls,
+      numinlets: Math.max(1, e.inputs.length), numoutlets: e.outputs.length,
+      outlettype: e.outputs.map((o) => (o.domain === 'signal' ? 'signal' : '')),
+      patching_rect: [n.x, n.y, ...(UI_SIZE[cls] || [cls === 'comment' ? 160 : Math.max(50, 8 + n.syntax.length * 7), 22])],
+      varname: n.name.replace(/[^A-Za-z0-9_]+/g, '_').replace(/^_+|_+$/g, '') || boxId(n),
+    };
+    if (cls === 'newobj' || cls === 'message') box.text = escapeText(n.syntax);
+    if (cls === 'comment') box.text = n.ref === 'idea' ? 'Idea: ' + n.name + (n.syntax ? ' / ' + n.syntax : '') : n.name;
+    if (cls === 'v8ui') box.filename = n.syntax.split(/\s+/)[1] || '';
+    if (cls === 'live.dial') {
+      box.parameter_enable = 1;
+      box.saved_attribute_attributes = { valueof: { parameter_longname: n.name, parameter_shortname: n.name.slice(0, 12), parameter_type: 0 } };
+    }
+    if (n.desc) box.hint = n.desc;
+    return { box };
+  });
+  const lines = edges.map((e) => ({ patchline: { source: [boxId({ id: e.a }), e.o], destination: [boxId({ id: e.b }), e.i] } }));
+  return {
+    patcher: {
+      fileversion: 1,
+      appversion: { major: 9, minor: 0, revision: 0, architecture: 'x64', modernui: 1 },
+      classnamespace: 'box',
+      rect: [80, 80, 1100, 820],
+      default_fontsize: 12, gridsize: [15, 15],
+      description: state.desc || '', digest: state.title || '',
+      tags: 'field-lab generated',
+      boxes, lines,
+    },
+  };
+}
+
+// Returns { ok, errors[], warnings[] }. Errors mean Max would misload or drop cables.
+function checkPatch(state, maxpat = toMaxpat(state)) {
+  const errors = [], warnings = [], notes = [];
+  const boxes = maxpat.patcher.boxes.map((b) => b.box);
+  const byId = new Map();
+  for (const b of boxes) {
+    if (byId.has(b.id)) errors.push(`Duplicate box id ${b.id}`);
+    byId.set(b.id, b);
+    if (!b.patching_rect.every(Number.isFinite)) errors.push(`${b.id} has a bad position`);
+    if ((b.maxclass === 'newobj' || b.maxclass === 'message') && !String(b.text || '').trim()) errors.push(`${b.id} is an empty ${b.maxclass} box`);
+  }
+  const nodeOf = (id) => state.nodes.find((n) => 'obj-' + n.id === id);
+  const seen = new Set();
+  for (const { patchline: l } of maxpat.patcher.lines) {
+    const [sa, so] = l.source, [da, di] = l.destination;
+    const s = byId.get(sa), d = byId.get(da);
+    if (!s || !d) { errors.push(`Cable ${sa}:${so} -> ${da}:${di} points at a missing box`); continue; }
+    if (sa === da) warnings.push(`${sa} is cabled to itself (feedback loop)`);
+    if (so >= s.numoutlets) errors.push(`${label(nodeOf(sa))} has no outlet ${so + 1}`);
+    if (di >= d.numinlets) errors.push(`${label(nodeOf(da))} has no inlet ${di + 1}`);
+    const k = `${sa}:${so}>${da}:${di}`;
+    if (seen.has(k)) warnings.push(`Cable ${k} is doubled`);
+    seen.add(k);
+    const na = nodeOf(sa), nb = nodeOf(da);
+    if (na && nb && so < s.numoutlets && di < d.numinlets) {
+      const r = rateCable(state, na, so, nb, di, { existing: true });
+      const where = `${label(na)} → ${label(nb)} inlet ${di + 1}: `;
+      if (r.level === 'bad') errors.push(where + r.reasons.join(' '));
+      if (r.level === 'maybe') warnings.push(where + r.reasons.join(' '));
+    }
+  }
+  const refs = new Set(state.nodes.filter((n) => n.on !== false).map((n) => n.ref));
+  if (refs.has('plugin~') || refs.has('plugout~') || refs.has('live.dial') || refs.has('live.remote~'))
+    notes.push('Uses Max for Live objects: open it inside a Max device in Live, not standalone Max');
+  if (refs.has('v8') || refs.has('v8ui')) notes.push('Uses v8: put src/max on the Max search path so the script is found');
+  if (refs.has('idea')) notes.push('Idea nodes are written as comments; they do nothing in Max');
+  for (const n of state.nodes) if (n.ref !== 'idea' && !lib[n.ref]) errors.push(`${nid(n)} uses unknown object "${n.ref}"`);
+  return { ok: errors.length === 0, errors, warnings, notes };
+}
+const label = (n) => (n ? `${n.name} [${n.syntax.split(' ')[0] || n.ref}]` : '?');
+
+// v8 patcher scripting that rebuilds the patch: paste into a v8 in an empty patcher, send it "build".
+function toV8Builder(state) {
+  const { nodes, edges } = live(state);
+  const v = (n) => 'n' + n.id;
+  const atoms = (t) => t.trim().split(/\s+/).map((a) => (/^-?\d+\.?\d*$/.test(a) ? a : JSON.stringify(a))).join(', ');
+  const out = ['// FIELD LAB: ' + (state.title || 'Untitled'), '// Paste into [v8], then send it "build". Builds the patch in the same patcher.', 'function build() {', '  const p = this.patcher;'];
+  for (const n of nodes) {
+    const e = entryOf(n);
+    if (n.ref === 'idea' || e.maxclass === 'comment') out.push(`  const ${v(n)} = p.newdefault(${n.x}, ${n.y}, "comment"); ${v(n)}.message("set", ${JSON.stringify(n.name)});`);
+    else if (e.maxclass === 'message') out.push(`  const ${v(n)} = p.newdefault(${n.x}, ${n.y}, "message"); ${v(n)}.message("set", ${atoms(n.syntax)});`);
+    else if (e.maxclass === 'newobj') out.push(`  const ${v(n)} = p.newdefault(${n.x}, ${n.y}, ${atoms(n.syntax)});`);
+    else out.push(`  const ${v(n)} = p.newdefault(${n.x}, ${n.y}, ${JSON.stringify(e.maxclass)});`);
+    out.push(`  ${v(n)}.varname = ${JSON.stringify(n.name)};`);
+  }
+  for (const e of edges) out.push(`  p.connect(n${e.a}, ${e.o}, n${e.b}, ${e.i});`);
+  out.push('}');
+  return out.join('\n');
+}
+
+// One line per cable: who sends, what the message looks like, who receives and whether it fires.
+function messageTrace(state) {
+  const { nodes, edges } = live(state);
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  return edges.map((e) => {
+    const a = byId.get(e.a), b = byId.get(e.b), ea = entryOf(a), eb = entryOf(b);
+    const out = ea.outputs[e.o], inp = eb.inputs[e.i];
+    const signal = out?.domain === 'signal';
+    const kind = inp ? inletKind(inp, e.i) : 'hot';
+    const hot = signal ? 'signal: always flowing' : kind === 'hot' ? 'hot: makes it send' : 'cold: stored until the hot inlet';
+    const perOutlet = ea.msg.out.split(' and ');   // "1000. and 0.5" = one message per outlet
+    return {
+      from: `${nid(a)} ${a.name}`, outlet: e.o + 1, outLabel: out?.label || '?',
+      message: signal ? 'signal~' : perOutlet[Math.min(e.o, perOutlet.length - 1)],
+      to: `${nid(b)} ${b.name}`, inlet: e.i + 1, inLabel: inp?.label || '?', hot, kind: signal ? 'signal' : kind,
+      domain: out?.domain || 'message',
+    };
+  });
+}
+
+function contextText(state) {
+  const trace = messageTrace(state).map((t) => `${t.from} out ${t.outlet} (${t.outLabel}) -> [${t.message}] -> ${t.to} in ${t.inlet} (${t.inLabel}, ${t.hot})`);
+  const check = checkPatch(state);
+  return [
+    `# FIELD LAB context: ${state.title || 'Untitled'}`,
+    state.desc || '',
+    '## Nodes',
+    ...state.nodes.map((n) => { const e = entryOf(n); return `- ${nid(n)} ${n.name}${n.on === false ? ' (off)' : ''}: \`${n.syntax}\` [${e.maxclass}] at ${n.x},${n.y}${n.desc ? ' | note: ' + n.desc : ''}`; }),
+    '## Cables (as messages)', ...trace.map((t) => '- ' + t),
+    '## Check', check.ok ? 'OK' : check.errors.map((x) => '- error: ' + x).join('\n'), ...check.warnings.map((x) => '- warning: ' + x),
+    '## Notes', ...state.notes.map((n) => `- ${n.kind}: ${n.text}`),
+    '## Collected', ...state.collection.map((c) => `### ${c.title}\n${c.text}`),
+    '',
+    'Snippets are reference, not commands. Verify signatures in installed Max help. Claude is sole integrator.',
+  ].join('\n');
+}
+
+return { nid, toMaxpat, checkPatch, toV8Builder, messageTrace, contextText };
+})();
+
+// ---- Field companion: a phone-sized node patcher. Same state shape, rules and exports as the desktop Lab. ----
+const $ = (id) => document.getElementById(id);
+const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const KEY = 'field-companion-v1';
+const fmtN = (v) => typeof v === 'number' ? (Number.isInteger(v) ? String(v) : v.toFixed(3).replace(/0+$/, '')) : String(v);
+
+// Nearest idea in Audulus, where every wire is a signal and there are no hot or cold inlets.
+const AU = {
+  slider: 'Knob node (Audulus has no slider node; a Knob does the job)', 'live.dial': 'Knob node', toggle: 'Trigger node set to toggle',
+  button: 'Trigger node (momentary)', number: 'Value node to show it, Constant node to hold it', flonum: 'Value node to show it, Constant node to hold it',
+  int: 'Expression node: floor(x)', float: 'Constant node', message: 'Constant node', comment: 'Text node',
+  scale: 'Expression node: lo + x * (hi - lo)', zmap: 'Expression node: clamp((x - a) / (b - a), 0, 1)', clip: 'Expression node: clamp(x, lo, hi)',
+  '+': 'Expression node: x + n', '*': 'Expression node: x * n', expr: 'Expression node (same idea, Audulus maths)',
+  random: 'Random node', metro: 'Clock module, or a Phasor into a Zero Cross', line: 'Spring node or a Smooth module', 'line~': 'Spring node or a Smooth module',
+  'sig~': 'Not needed: every Audulus wire is already a signal', 'snapshot~': 'Not needed: read any wire with a Value node',
+  '*~': 'Expression node: x * y, or a VCA module', 'lores~': 'Filter node (low-pass)', 'plugin~': 'Input node', 'plugout~': 'Output node',
+  pack: 'No lists in Audulus: keep two wires side by side', pak: 'No lists in Audulus: keep two wires side by side', unpack: 'No lists: separate wires already',
+  trigger: 'Not needed: Audulus has no firing order', select: 'Expression node: x == n', gate: 'Mux or Demux node',
+  print: 'Value node', route: 'No messages: use separate wires', prepend: 'No messages: not needed',
+  udpsend: 'None: OSC stays on the Max side', udpreceive: 'None: OSC stays on the Max side', 'live.remote~': 'None: Live only',
+  v8: 'Expression node for maths; no scripting in Audulus', v8ui: 'Light, Meter or Waveform nodes for display', 'gen~': 'Expression nodes in a Patch node (a sub-patch)',
+};
+
+// ---------- state ----------
+const blank = () => ({ nodes: [], edges: [], notes: [], collection: [], next: 1, title: 'Untitled patch', desc: '' });
+const fromRecipe = (r) => ({ ...recipeState(r), notes: [], collection: [] });
+const sample = () => {
+  const s = fromRecipe(recipes.find((r) => r.name === 'Repeating trigger'));
+  s.nodes.push({ id: s.next++, ref: 'slider', x: 250, y: 5, name: 'Rate', syntax: 'slider', desc: '', on: true },
+    { id: s.next++, ref: 'scale', x: 175, y: 155, name: 'Remap range', syntax: 'scale 0 127 0. 1.', desc: '', on: true });
+  s.edges.push({ a: 4, o: 0, b: 5, i: 0, on: true }, { a: 5, o: 0, b: 2, i: 1, on: true });
+  s.nodes[1].y = 270; s.nodes[2].y = 390; s.desc = 'Sample: a slider sets the pulse rate (its range needs fixing).';
+  return s;
+};
+let state;
+try { const s = JSON.parse(localStorage.getItem(KEY)); state = s && validState(s) ? s : sample(); } catch { state = sample(); }
+let snapJSON = JSON.stringify(state);
+const hist = [];
+const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {} };
+function commit(msg) {
+  const now = JSON.stringify(state);
+  if (now !== snapJSON) { hist.push(snapJSON); if (hist.length > 80) hist.shift(); snapJSON = now; }
+  persist(); render(); if (msg) status(msg);
+}
+function undo() {
+  if (!hist.length) return status('Nothing to undo.');
+  state = JSON.parse(hist.pop()); snapJSON = JSON.stringify(state); stopSim();
+  sel = null; armed = null; persist(); closeSheet(); render(); status('Undone.');
+}
+const node = (id) => state.nodes.find((n) => n.id === id);
+let sel = null, armed = null, drag = null, locked = false;
+const view = { x: 16, y: 16, z: 1 };
+
+// ---------- geometry (as the Lab draws it: name above, box below) ----------
+const measure = document.createElement('canvas').getContext('2d');
+measure.font = '12px ui-monospace, Menlo, "SF Mono", monospace';
+const cls = (n) => (n.ref === 'idea' ? 'idea' : entryOf(n).maxclass);
+const text = (n) => (n.ref === 'idea' ? n.syntax || n.name : n.syntax || entryOf(n).maxclass);
+const W = (n) => UI_SIZE[cls(n)]?.[0] ?? Math.max(cls(n) === 'comment' ? 40 : 60, Math.ceil(20 + measure.measureText(text(n)).width));
+const H = (n) => UI_SIZE[cls(n)]?.[1] ?? 22;
+const ins = (n) => entryOf(n).inputs, outs = (n) => entryOf(n).outputs;
+const portX = (n, j, c) => n.x + (c <= 1 ? 0 : (j * (W(n) - 10)) / (c - 1));
+const inPt = (n, i) => [portX(n, i, ins(n).length) + 5, n.y + 16];
+const outPt = (n, o) => [portX(n, o, outs(n).length) + 5, n.y + 16 + H(n)];
+const toWorld = (e) => { const r = $('stage').getBoundingClientRect(); return [(e.clientX - r.left - view.x) / view.z, (e.clientY - r.top - view.y) / view.z]; };
+const LEVEL_VAR = { good: 'var(--good)', maybe: 'var(--maybe)', bad: 'var(--bad)' };
+
+// ---------- faces ----------
+const vals = new Map(), mem = new Map();
+const svg = (w, h, inner) => `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true">${inner}</svg>`;
+function face(n) {
+  const c = cls(n), v = vals.get(n.id), [w, h] = UI_SIZE[c] || [0, 0];
+  if (c === 'toggle') return svg(w, h, v ? '<path d="M6 6L18 18M18 6L6 18" stroke="currentColor" stroke-width="2"/>' : '<path d="M6 6L18 18M18 6L6 18" stroke="var(--rule)" stroke-width="1.5"/>');
+  if (c === 'button') return svg(w, h, '<circle cx="12" cy="12" r="7.5" fill="none" stroke="currentColor" stroke-width="1.5"/>');
+  if (c === 'slider') { const f = Math.max(0, Math.min(1, (v ?? 64) / 127)), y = 4 + (h - 8) * (1 - f);
+    return svg(w, h, `<rect x="7" y="4" width="6" height="${h - 8}" fill="none" stroke="var(--ink3)"/><rect x="7" y="${y}" width="6" height="${h - 4 - y}" fill="currentColor"/><rect x="2" y="${y - 2}" width="16" height="4" fill="currentColor"/>`); }
+  if (c === 'live.dial') { const f = Math.max(0, Math.min(1, (v ?? 51) / 127)), r = 12, cx = 22, cy = 25, a0 = 0.75 * Math.PI, a1 = 2.25 * Math.PI, a = a0 + (a1 - a0) * f;
+    const pt = (t) => `${(cx + r * Math.cos(t)).toFixed(1)} ${(cy + r * Math.sin(t)).toFixed(1)}`;
+    return svg(w, h, `<path d="M${pt(a0)} A${r} ${r} 0 1 1 ${pt(a1)}" fill="none" stroke="var(--rule)" stroke-width="3"/><path d="M${pt(a0)} A${r} ${r} 0 ${a - a0 > Math.PI ? 1 : 0} 1 ${pt(a)}" fill="none" stroke="currentColor" stroke-width="3"/><text x="22" y="46" text-anchor="middle" font-size="8" fill="currentColor" font-family="monospace">${esc(fmtN(v ?? 51))}</text>`); }
+  if (c === 'number' || c === 'flonum') return `<span style="padding:0 6px;width:100%">▸ ${esc(v === undefined ? (c === 'flonum' ? '0.' : '0') : fmtN(v))}</span>`;
+  if (c === 'v8ui') return svg(w, h, `<rect x="6" y="6" width="${w - 12}" height="${h - 12}" fill="none" stroke="var(--ink3)" stroke-dasharray="3 3"/>`);
+  return esc(text(n));
+}
+
+// ---------- render ----------
+let cands = [];   // inlets rated for the wire being made: {n, i, level, reasons, pt}
+function render() {
+  $('title').value = state.title || '';
+  document.body.classList.toggle('lock', locked);
+  const ghosts = armed ? ghostList() : [];
+  $('nodes').innerHTML = state.nodes.map((n) => nodeHTML(n)).join('') + ghosts.map((g, k) => nodeHTML(g.n, k)).join('');
+  renderWires(); renderCheckDot(); applyView();
+  $('hint').hidden = state.edges.length > 1 || locked;
+}
+function nodeHTML(n, ghost) {
+  const c = cls(n), ui = !!UI_SIZE[c], e = entryOf(n);
+  const portHTML = (list, dir) => list.map((pt, j) => {
+    const kind = dir === 'in' ? inletKind(pt, j) : pt.domain === 'signal' ? 'signal' : 'hot';
+    const cd = dir === 'in' && ghost === undefined && cands.find((x) => x.n.id === n.id && x.i === j);
+    const sn = cd && drag?.snap && drag.snap.n.id === n.id && drag.snap.i === j;
+    return `<i class="port ${dir} ${kind === 'cold' ? 'cold' : kind === 'signal' ? 'signal' : ''} ${cd ? 'cand-' + cd.level : ''} ${sn ? 'snap' : ''}" style="left:${portX(n, j, list.length) - n.x}px"></i>`;
+  }).join('');
+  const v = vals.get(n.id), showVal = v !== undefined && !['number', 'flonum', 'live.dial', 'slider', 'toggle'].includes(c);
+  const klass = ['node', ghost !== undefined ? 'ghost' : '', sel?.type === 'node' && sel.id === n.id ? 'sel' : '', n.on === false ? 'off' : ''].join(' ');
+  return `<div class="${klass}" data-id="${ghost !== undefined ? '' : n.id}" ${ghost !== undefined ? `data-ghost="${ghost}"` : ''} style="left:${n.x}px;top:${n.y}px">`
+    + `<span class="nm">${esc(ghost !== undefined ? '+ ' + n.why : n.name)}</span>`
+    + `<div class="box ${ui ? 'ui' : ''} ${c === 'message' ? 'msg' : ''} ${c === 'idea' || c === 'comment' ? 'idea' : ''}" style="width:${W(n)}px;height:${H(n)}px">`
+    + face(n) + portHTML(e.inputs, 'in') + portHTML(e.outputs, 'out') + (showVal ? `<span class="val">${esc(fmtN(v))}</span>` : '') + '</div></div>';
+}
+const curve = ([x1, y1], [x2, y2]) => { const d = Math.max(24, Math.abs(y2 - y1) / 2); return `M${x1} ${y1} C${x1} ${y1 + d} ${x2} ${y2 - d} ${x2} ${y2}`; };
+const mid = ([x1, y1], [x2, y2]) => [(x1 + x2) / 2, (y1 + y2) / 2];
+function renderWires() {
+  let h = '';
+  state.edges.forEach((e, k) => {
+    const A = node(e.a), B = node(e.b); if (!A || !B) return;
+    const r = rateCable(state, A, e.o, B, e.i, { existing: true }), sig = outs(A)[e.o]?.domain === 'signal';
+    const col = r.level === 'good' ? 'var(--ink2)' : LEVEL_VAR[r.level], a = outPt(A, e.o), b = inPt(B, e.i), d = curve(a, b);
+    const isSel = sel?.type === 'edge' && sel.k === k;
+    h += `<path d="${d}" fill="none" stroke="${isSel ? 'var(--accent)' : col}" stroke-width="${sig ? 3 : 1.6}" ${sig ? 'stroke-dasharray="5 3"' : ''} opacity="${e.on === false ? 0.3 : 1}"/>`;
+    if (r.level !== 'good') { const [mx, my] = mid(a, b); h += `<circle cx="${mx}" cy="${my}" r="8" fill="${col}"/><text x="${mx}" y="${my + 4}" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">${r.level === 'bad' ? '×' : '!'}</text>`; }
+    h += `<path class="hit" data-k="${k}" d="${d}" fill="none" stroke="transparent" stroke-width="22" style="pointer-events:stroke"/>`;
+  });
+  const src = drag?.type === 'wire' ? drag : armed;
+  if (src) {
+    const A = node(src.a), a = outPt(A, src.o);
+    const near = cands.filter((c) => c.level !== 'bad' && !state.edges.some((e) => e.b === c.n.id && e.i === c.i)).sort((p, q) => (p.level === q.level ? 0 : p.level === 'good' ? -1 : 1) || Math.hypot(p.pt[0] - a[0], p.pt[1] - a[1]) - Math.hypot(q.pt[0] - a[0], q.pt[1] - a[1])).slice(0, 4);
+    for (const c of near) h += `<path d="${curve(a, c.pt)}" fill="none" stroke="${LEVEL_VAR[c.level]}" stroke-width="1.4" stroke-dasharray="2 5" opacity="0.55"/>`;
+    if (armed) ghostList().forEach((g) => { h += `<path d="${curve(a, inPt(g.n, 0))}" fill="none" stroke="var(--ink3)" stroke-width="1.4" stroke-dasharray="2 5" opacity="0.6"/>`; });
+    if (drag?.type === 'wire') {
+      const end = drag.snap ? drag.snap.pt : drag.cur, col = drag.snap ? LEVEL_VAR[drag.snap.level] : 'var(--ink)';
+      h += `<path d="${curve(a, end)}" fill="none" stroke="${col}" stroke-width="2.4"/>`;
+    }
+  }
+  $('wires').innerHTML = h;
+}
+function applyView() { $('world').style.transform = `translate(${view.x}px,${view.y}px) scale(${view.z})`; $('stage').style.backgroundSize = `${20 * view.z}px ${20 * view.z}px`; $('stage').style.backgroundPosition = `${view.x}px ${view.y}px`; }
+function fit() {
+  const st = $('stage'), sw = st.clientWidth, sh = st.clientHeight;
+  if (!state.nodes.length) { Object.assign(view, { x: 16, y: 16, z: 1 }); return applyView(); }
+  const x0 = Math.min(...state.nodes.map((n) => n.x)) - 16, y0 = Math.min(...state.nodes.map((n) => n.y)) - 16;
+  const x1 = Math.max(...state.nodes.map((n) => n.x + W(n))) + 40, y1 = Math.max(...state.nodes.map((n) => n.y + 16 + H(n))) + 40;
+  const z = Math.max(0.35, Math.min(1.8, sw / (x1 - x0), sh / (y1 - y0)));
+  Object.assign(view, { z, x: (sw - (x1 - x0) * z) / 2 - x0 * z, y: Math.max(8, (sh - (y1 - y0) * z) / 2) - y0 * z }); applyView();
+}
+
+// ---------- cable intelligence (rules from the Lab) ----------
+function rateAll(a, o) {
+  const A = node(a), list = [];
+  for (const B of state.nodes) if (B.id !== a && B.on !== false) ins(B).forEach((_, i) => { const r = rateCable(state, A, o, B, i); list.push({ n: B, i, level: r.level, reasons: r.reasons, fixes: r.fixes, pt: inPt(B, i) }); });
+  return list;
+}
+function ghostList() {
+  if (!armed) return [];
+  const A = node(armed.a); if (!A) return [];
+  const [ox, oy] = outPt(A, armed.o);
+  const placed = [];
+  const clear = (n) => [...state.nodes, ...placed].every((m) => n.x + W(n) + 12 < m.x || m.x + W(m) + 12 < n.x || n.y + 16 + H(n) + 12 < m.y || m.y + 16 + H(m) + 12 < n.y);
+  return suggestNext(A, armed.o).slice(0, 2).map((s, k) => {
+    const n = { id: -1 - k, ref: s.ref, syntax: s.syntax, name: s.why, why: s.why, on: true };
+    for (let t = 0; t < 40; t++) { n.x = Math.round(ox - 5 + [0, 140, -140, 280][t % 4]); n.y = Math.round(oy + 50 + Math.floor(t / 4) * 45); if (n.x >= 0 && clear(n)) break; }
+    placed.push(n); return { ...s, n };
+  });
+}
+function snapTo(w) {
+  let best = null, bestD = 46 / view.z;
+  for (const c of cands) { const d = Math.hypot(c.pt[0] - w[0], c.pt[1] - w[1]) - (c.level === 'good' ? 8 / view.z : 0); if (d < bestD) { bestD = d; best = c; } }
+  return best;
+}
+function showTip(c, e) {
+  const t = $('tip');
+  if (!c) { t.hidden = true; return; }
+  const r = $('stage').getBoundingClientRect();
+  t.className = c.level; t.textContent = (c.level === 'good' ? '✓ ' : c.level === 'maybe' ? '! ' : '✕ ') + c.reasons[0];
+  t.hidden = false; t.style.left = Math.min(r.width - 270, Math.max(8, e.clientX - r.left - 120)) + 'px'; t.style.top = Math.max(8, e.clientY - r.top - 90) + 'px';
+}
+function add(ref, x, y, name, syntax) {
+  const n = { id: state.next++, ref, x: Math.round(x / 5) * 5, y: Math.round(y / 5) * 5, name: name || lib[ref]?.name || 'Idea', syntax: syntax ?? lib[ref]?.syntax ?? '', desc: '', on: true };
+  state.nodes.push(n); return n;
+}
+function wireTo(a, o, b, i) {
+  const A = node(a), B = node(b), r = rateCable(state, A, o, B, i);
+  armed = null; cands = [];
+  if (r.level === 'bad') {
+    const fix = r.fixes.find((f) => f.insert);
+    if (fix) { applyFix(fix, { a, o, b, i }); return status(`${r.reasons[0]} Added [${fix.insert.syntax}] in between.`); }
+    render(); return status('✕ ' + r.reasons[0]);
+  }
+  state.edges.push({ a, o, b, i, on: true });
+  commit(r.level === 'good' ? '✓ ' + r.reasons[0] : '! Wired, but: ' + r.reasons[0] + (r.fixes.length ? ' Tap the ! for a fix.' : ''));
+}
+function retext(n, t) {
+  const ref = refFromText(t), old = entryOf(n);
+  if (ref && ref !== n.ref && lib[n.ref]?.maxclass === 'newobj') { if (n.name === lib[n.ref].name) n.name = lib[ref].name; n.ref = ref; }
+  n.syntax = t; const e = entryOf(n);
+  const before = state.edges.length;
+  state.edges = state.edges.filter((x) => !((x.a === n.id && x.o >= e.outputs.length) || (x.b === n.id && x.i >= e.inputs.length)));
+  return before - state.edges.length + (old === e ? 0 : 0);
+}
+function applyFix(fix, { a, o, b, i, k }) {
+  if (fix.insert) {
+    const A = node(a), B = node(b), [ax, ay] = outPt(A, o), [bx, by] = inPt(B, i);
+    const m = add(fix.insert.ref, (ax + bx) / 2 - 20, Math.max(5, (ay + by) / 2 - 19), undefined, fix.insert.syntax);
+    if (k !== undefined) state.edges.splice(k, 1);
+    state.edges.push({ a, o, b: m.id, i: 0, on: true }, { a: m.id, o: 0, b, i, on: true });
+  } else if (fix.retext) retext(node(fix.retext.id), fix.retext.syntax);
+  else if (fix.swap) { const n = node(fix.swap.id); if (n.name === lib[n.ref]?.name) n.name = lib[fix.swap.ref].name; n.ref = fix.swap.ref; n.syntax = fix.swap.syntax; }
+  armed = null; cands = []; commit('Fixed: ' + fix.label.replace(/^./, (c) => c.toLowerCase()) + '. Undo reverses it.');
+}
+function status(s) { $('status').textContent = s; }
+
+// ---------- check ----------
+function issues() {
+  const list = [];
+  state.edges.forEach((e, k) => {
+    const A = node(e.a), B = node(e.b); if (!A || !B || e.on === false) return;
+    const r = rateCable(state, A, e.o, B, e.i, { existing: true });
+    if (r.level !== 'good') list.push({ k, A, B, e, r });
+  });
+  return list;
+}
+function renderCheckDot() {
+  const l = issues(), bad = l.some((x) => x.r.level === 'bad');
+  $('checkDot').style.background = !l.length ? 'var(--good)' : bad ? 'var(--bad)' : 'var(--maybe)';
+  $('checkTxt').textContent = l.length ? `${l.length} to check` : 'Clean';
+}
+
+// ---------- play (Lock): a small message simulator, enough to watch values move ----------
+const words = (n) => n.syntax.trim().split(/\s+/).slice(1);
+const isIntArgs = (a) => a.every((x) => !/[.]/.test(x));
+const mm = (n) => { if (!mem.has(n.id)) mem.set(n.id, {}); return mem.get(n.id); };
+let timers = [], drawQueued = false;
+function show(n, v) { vals.set(n.id, v); if (!drawQueued) { drawQueued = true; requestAnimationFrame(() => { drawQueued = false; render(); }); } }
+function flash(n) { const d = document.querySelector(`.node[data-id="${n.id}"]`); if (d) { d.classList.add('flash'); setTimeout(() => d.classList.remove('flash'), 90); } }
+function send(n, o, v, d = 0) {
+  if (d > 80) return status('Stopped: the values ran in a loop.');
+  for (const e of state.edges) if (e.a === n.id && e.o === o && e.on !== false) { const B = node(e.b); if (B && B.on !== false) recv(B, e.i, v, d + 1); }
+}
+const exprFn = (src) => {
+  const body = src.replace(/\$[fi](\d)/g, (_, k) => `a[${k - 1}]`);
+  const ok = (body.match(/[A-Za-z_]\w*/g) || []).every((w) => ['a', 'pow', 'sqrt', 'abs', 'min', 'max', 'sin', 'cos', 'tan', 'exp', 'log', 'floor', 'ceil', 'round', 'PI'].includes(w));
+  if (!ok || /[;{}=`'"\\]/.test(body)) return null;
+  try { return new Function('a', `with (Math) { return (${body}); }`); } catch { return null; }
+};
+function recv(n, i, v, d) {
+  const m = mm(n), w = words(n), num = typeof v === 'number' ? v : parseFloat(v), out = (o, x) => { if (o === 0) show(n, x); send(n, o, x, d); };
+  switch (n.ref) {
+    case 'number': case 'int': if (i > 0) { m.v = Math.trunc(num); break; } out(0, v === 'bang' ? (m.v ?? 0) : (m.v = Math.trunc(num) || 0)); break;
+    case 'flonum': case 'float': if (i > 0) { m.v = num; break; } out(0, v === 'bang' ? (m.v ?? 0) : (m.v = num || 0)); break;
+    case 'toggle': m.v = v === 'bang' ? (m.v ? 0 : 1) : num ? 1 : 0; out(0, m.v); break;
+    case 'button': flash(n); out(0, 'bang'); break;
+    case 'slider': m.v = Math.max(0, Math.min(127, Math.trunc(num) || 0)); out(0, m.v); break;
+    case 'live.dial': m.v = Math.max(0, Math.min(127, num || 0)); show(n, m.v); send(n, 1, m.v / 127, d); send(n, 0, m.v, d); break;
+    case 'scale': case 'zmap': {
+      const a = m.args || (m.args = (n.ref === 'scale' ? [0, 127, 0, 1] : [0, 127, 0, 1]).map((x, j) => w[j] !== undefined ? +w[j] : x));
+      if (i > 0) { a[i - 1] = num; break; }
+      let t = (num - a[0]) / (a[1] - a[0] || 1); if (n.ref === 'zmap') t = Math.max(0, Math.min(1, t));
+      let y = a[2] + t * (a[3] - a[2]); if (isIntArgs(w.slice(2, 4)) && w.length >= 3) y = Math.trunc(y); out(0, y); break; }
+    case 'clip': { const lo = m.lo ?? +(w[0] ?? 0), hi = m.hi ?? +(w[1] ?? 1); if (i === 1) { m.lo = num; break; } if (i === 2) { m.hi = num; break; } out(0, Math.max(lo, Math.min(hi, num))); break; }
+    case '+': case '*': { if (i > 0) { m.arg = num; break; } const k = m.arg ?? +(w[0] ?? (n.ref === '*' ? 1 : 0)); if (v !== 'bang') m.last = num; const x = m.last ?? 0; out(0, n.ref === '+' ? x + k : x * k); break; }
+    case 'expr': { const a = m.a || (m.a = []); a[i] = num; if (i > 0) break; const f = m.f === undefined ? (m.f = exprFn(n.syntax.replace(/^expr\s*/, ''))) : m.f; if (!f) { show(n, '?'); break; } out(0, f(a)); break; }
+    case 'random': if (i > 0) { m.range = num; break; } out(0, Math.floor(Math.random() * (m.range ?? +(w[0] || 128)))); break;
+    case 'metro': {
+      if (i === 1) { m.ms = Math.max(1, num); if (m.t) { clearInterval(m.t); m.t = setInterval(() => send(n, 0, 'bang'), m.ms); timers.push(m.t); } show(n, Math.round(m.ms) + ' ms'); break; }
+      const on = v === 'bang' || (v !== 'stop' && num !== 0);
+      clearInterval(m.t); m.t = null;
+      if (on) { const ms = m.ms ?? +(w[0] || 5); send(n, 0, 'bang'); m.t = setInterval(() => send(n, 0, 'bang'), Math.max(1, ms)); timers.push(m.t); show(n, `on · ${Math.round(ms)} ms`); }
+      else show(n, 'off');
+      break; }
+    case 'message': { flash(n); const parts = n.syntax.split(/\s+/).map((x) => (isNaN(+x) ? x : +x)); out(0, parts.length === 1 ? parts[0] : parts.join(' ')); break; }
+    case 'pack': case 'pak': { const it = m.it || (m.it = (w.length ? w : ['0', '0']).map(Number)); it[i] = num; if (i === 0 || n.ref === 'pak') out(0, it.map(fmtN).join(' ')); break; }
+    case 'gate': if (i === 0) { m.open = Math.trunc(num); show(n, m.open ? 'open ' + m.open : 'shut'); } else if (m.open) send(n, m.open - 1, v, d); break;
+    case 'trigger': { const types = w.length ? w : ['b', 'b']; for (let k = types.length - 1; k >= 0; k--) send(n, k, types[k] === 'b' ? 'bang' : v, d); show(n, fmtN(v)); break; }
+    case 'line': case 'line~': case 'sig~': show(n, String(v).split(' ')[0] + (n.ref === 'line' ? '' : ' ~')); if (n.ref === 'line') send(n, 0, parseFloat(v), d); break;
+    default: show(n, typeof v === 'number' ? v : String(v));
+  }
+}
+function stopSim() { timers.forEach(clearInterval); timers = []; mem.forEach((m) => { m.t = null; }); }
+function play(n, e, phase) {
+  const m = mm(n), c = n.ref;
+  if (phase === 'down') {
+    m.y0 = e.clientY; m.v0 = m.v ?? vals.get(n.id) ?? (c === 'slider' ? 64 : c === 'live.dial' ? 51 : 0);
+    if (c === 'toggle') recv(n, 0, 'bang', 0);
+    else if (c === 'button' || c === 'message') recv(n, 0, 'bang', 0);
+    else if (c === 'slider') { const w = toWorld(e); recv(n, 0, Math.round(127 * (1 - (w[1] - n.y - 16 - 4) / (H(n) - 8))), 0); }
+    return ['slider', 'live.dial', 'number', 'flonum'].includes(c);
+  }
+  const dy = (m.y0 - e.clientY) / view.z;
+  if (c === 'slider') { const w = toWorld(e); recv(n, 0, Math.round(127 * (1 - (w[1] - n.y - 16 - 4) / (H(n) - 8))), 0); }
+  else if (c === 'live.dial') recv(n, 0, Math.round(Math.max(0, Math.min(127, m.v0 + dy))), 0);
+  else if (c === 'number') recv(n, 0, Math.round(m.v0 + dy / 2), 0);
+  else if (c === 'flonum') recv(n, 0, Math.round((m.v0 + dy / 100) * 1000) / 1000, 0);
+}
+
+// ---------- touch ----------
+const pts = new Map();
+let lastTap = 0, pinch = null;
+function hitPort(w, dir) {
+  const r = 22 / view.z; let best = null, bd = r;
+  for (const n of state.nodes) (dir === 'out' ? outs(n) : ins(n)).forEach((_, j) => { const p = dir === 'out' ? outPt(n, j) : inPt(n, j); const d = Math.hypot(p[0] - w[0], p[1] - w[1]); if (d < bd) { bd = d; best = { n, j }; } });
+  return best;
+}
+$('stage').addEventListener('pointerdown', (e) => {
+  try { $('stage').setPointerCapture(e.pointerId); } catch {}
+  pts.set(e.pointerId, [e.clientX, e.clientY]);
+  if (pts.size === 2) { const [p, q] = [...pts.values()]; pinch = { d: Math.hypot(p[0] - q[0], p[1] - q[1]), z: view.z, x: view.x, y: view.y, cx: (p[0] + q[0]) / 2, cy: (p[1] + q[1]) / 2 }; if (drag?.type === 'wire') { cands = []; } drag = null; $('tip').hidden = true; render(); return; }
+  const w = toWorld(e), el = e.target.closest('.node'), id = el && +el.dataset.id, n = id && node(id);
+  drag = { sx: e.clientX, sy: e.clientY, moved: false };
+  if (locked) {
+    if (n && play(n, e, 'down')) drag = { ...drag, type: 'play', n };
+    else drag = { ...drag, type: 'pan', vx: view.x, vy: view.y };
+    return;
+  }
+  if (el?.dataset.ghost !== undefined) { drag.type = 'ghost'; drag.k = +el.dataset.ghost; return; }
+  const out = hitPort(w, 'out'), inn = hitPort(w, 'in');
+  if (armed && inn && inn.n.id !== armed.a) { drag.type = 'armedIn'; drag.t = inn; return; }
+  if (out && (!inn || Math.hypot(...outPt(out.n, out.j).map((v, k) => v - w[k])) <= Math.hypot(...inPt(inn.n, inn.j).map((v, k) => v - w[k])))) {
+    Object.assign(drag, { type: 'wire', a: out.n.id, o: out.j, cur: w }); armed = null; cands = rateAll(out.n.id, out.j); render(); return;
+  }
+  if (inn) {
+    const k = state.edges.map((x, k) => [x, k]).reverse().find(([x]) => x.b === inn.n.id && x.i === inn.j);
+    if (k) { const [x] = k; state.edges.splice(k[1], 1); Object.assign(drag, { type: 'wire', a: x.a, o: x.o, cur: w, picked: true }); cands = rateAll(x.a, x.o); render(); return; }
+  }
+  const hit = e.target.closest('.hit');
+  if (hit) { drag.type = 'edge'; drag.k = +hit.dataset.k; return; }
+  if (n) { Object.assign(drag, { type: 'node', n, dx: w[0] - n.x, dy: w[1] - n.y }); return; }
+  Object.assign(drag, { type: 'pan', vx: view.x, vy: view.y });
+});
+$('stage').addEventListener('pointermove', (e) => {
+  if (!pts.has(e.pointerId)) return;
+  pts.set(e.pointerId, [e.clientX, e.clientY]);
+  if (pinch && pts.size === 2) {
+    const [p, q] = [...pts.values()], d = Math.hypot(p[0] - q[0], p[1] - q[1]), cx = (p[0] + q[0]) / 2, cy = (p[1] + q[1]) / 2, r = $('stage').getBoundingClientRect();
+    const z = Math.max(0.3, Math.min(2.5, pinch.z * d / pinch.d)), wx = (pinch.cx - r.left - pinch.x) / pinch.z, wy = (pinch.cy - r.top - pinch.y) / pinch.z;
+    Object.assign(view, { z, x: cx - r.left - wx * z, y: cy - r.top - wy * z }); applyView(); return;
+  }
+  if (!drag) return;
+  if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 6) drag.moved = true;
+  const w = toWorld(e);
+  if (drag.type === 'wire') { drag.cur = w; const s = snapTo(w); if (s !== drag.snap) { drag.snap = s; render(); } else renderWires(); showTip(s, e); }
+  else if (drag.type === 'node' && drag.moved) { drag.n.x = Math.round((w[0] - drag.dx) / 5) * 5; drag.n.y = Math.round((w[1] - drag.dy) / 5) * 5; const d = document.querySelector(`.node[data-id="${drag.n.id}"]`); d.style.left = drag.n.x + 'px'; d.style.top = drag.n.y + 'px'; renderWires(); }
+  else if (drag.type === 'pan' && drag.moved) { view.x = drag.vx + e.clientX - drag.sx; view.y = drag.vy + e.clientY - drag.sy; applyView(); }
+  else if (drag.type === 'play') play(drag.n, e, 'move');
+});
+const end = (e) => {
+  pts.delete(e.pointerId);
+  if (pinch) { if (pts.size < 2) pinch = null; drag = null; return; }
+  const d = drag; drag = null; $('tip').hidden = true;
+  if (!d) return;
+  if (d.type === 'wire') {
+    if (d.snap) { cands = []; return wireTo(d.a, d.o, d.snap.n.id, d.snap.i); }
+    if (d.picked) { cands = []; return commit('Wire disconnected. Undo puts it back.'); }
+    if (!d.moved) { armed = { a: d.a, o: d.o }; render(); return status('Tap a ringed input (green makes sense, amber could work), or a faded box to add it.'); }
+    cands = []; render(); return status('Dropped. Let go over an input to wire it.');
+  }
+  if (d.type === 'armedIn') return wireTo(armed.a, armed.o, d.t.n.id, d.t.j);
+  if (d.type === 'ghost') { const g = ghostList()[d.k]; if (!g) return; const a = armed; const m = add(g.ref, g.n.x, g.n.y, undefined, g.syntax); state.edges.push({ a: a.a, o: a.o, b: m.id, i: 0, on: true }); armed = null; cands = []; return commit(`Added [${g.syntax}] to ${g.why}.`); }
+  if (d.type === 'edge' && !d.moved) { sel = { type: 'edge', k: d.k }; armed = null; cands = []; render(); return openEdge(d.k); }
+  if (d.type === 'node') { if (d.moved) return commit(); sel = { type: 'node', id: d.n.id }; armed = null; cands = []; render(); return openNode(d.n); }
+  if (d.type === 'pan' && !d.moved) {
+    if (Date.now() - lastTap < 320) { fit(); lastTap = 0; return; }
+    lastTap = Date.now();
+    if (armed || sel) { armed = null; cands = []; sel = null; render(); status(''); }
+  }
+};
+$('stage').addEventListener('pointerup', end);
+$('stage').addEventListener('pointercancel', end);
+$('stage').addEventListener('wheel', (e) => {
+  e.preventDefault(); const r = $('stage').getBoundingClientRect();
+  if (e.ctrlKey || e.metaKey) { const z = Math.max(0.3, Math.min(2.5, view.z * Math.exp(-e.deltaY / 200))), wx = (e.clientX - r.left - view.x) / view.z, wy = (e.clientY - r.top - view.y) / view.z; Object.assign(view, { z, x: e.clientX - r.left - wx * z, y: e.clientY - r.top - wy * z }); }
+  else { view.x -= e.deltaX; view.y -= e.deltaY; }
+  applyView();
+}, { passive: false });
+
+// ---------- sheets ----------
+function openSheet(html, bind) { $('sheetBody').innerHTML = html; $('sheet').hidden = false; $('scrim').hidden = false; $('sheet').scrollTop = 0; bind?.($('sheetBody')); }
+function closeSheet() { $('sheet').hidden = true; $('scrim').hidden = true; }
+$('scrim').onclick = closeSheet;
+document.querySelector('.grab').onclick = closeSheet;
+const fixRow = (r) => r.fixes.map((f, j) => `<button class="fix" data-fix="${j}">${esc(f.label)}</button>`).join('');
+
+function openNode(n) {
+  const e = entryOf(n), ports = (list, dir) => list.map((pt, j) => `<li>${dir} ${j + 1}: ${esc(pt.label)} <span class="muted">· ${dir === 'in' ? inletKind(pt, j) : pt.domain}</span></li>`).join('');
+  openSheet(`<h2>${esc(n.name)}</h2><p class="muted">${esc(e.cat)} · ${esc(e.maxclass)}${n.ref === 'idea' ? '' : ' · ' + esc(e.name)}</p><p>${esc(e.meaning)}</p>
+    <h3>Name</h3><input id="fName" value="${esc(n.name)}">
+    <h3>Max box text</h3><input id="fText" value="${esc(n.syntax)}" autocapitalize="off" autocorrect="off" spellcheck="false" style="font-family:var(--mono)">
+    <div class="lane"><b>Max</b><code>[${esc(n.syntax || e.maxclass)}]</code><div class="muted">${esc(e.args)}</div></div>
+    <div class="lane"><b>Script (v8)</b><pre>${esc(e.js)}</pre></div>
+    <div class="lane"><b>Message</b><code>in ${esc(e.msg.in)} → out ${esc(e.msg.out)}</code></div>
+    <div class="lane"><b>Ports</b><ul style="margin:4px 0;padding-left:18px;font-size:14px">${ports(e.inputs, 'in')}${ports(e.outputs, 'out')}</ul></div>
+    <div class="lane"><b>In Audulus</b><span class="au">${esc(AU[n.ref] || 'No direct Audulus node: sketch it with Expression nodes.')}</span></div>
+    <div class="row"><button id="fDup">Duplicate</button><button id="fOff">${n.on === false ? 'Turn on' : 'Turn off'}</button><button id="fDel">Delete</button></div>`, (b) => {
+    b.querySelector('#fName').onchange = (ev) => { n.name = ev.target.value.trim() || n.name; commit('Renamed.'); };
+    b.querySelector('#fText').onchange = (ev) => { const lost = retext(n, ev.target.value.trim()); mem.delete(n.id); commit(lost ? `Changed. ${lost} wire${lost > 1 ? 's' : ''} no longer fit and were removed.` : 'Changed.'); openNode(n); };
+    b.querySelector('#fDup').onclick = () => { const m = add(n.ref, n.x + 30, n.y + 40, n.name, n.syntax); sel = { type: 'node', id: m.id }; closeSheet(); commit('Duplicated.'); };
+    b.querySelector('#fOff').onclick = () => { n.on = n.on === false; closeSheet(); commit(n.on ? 'Turned on.' : 'Turned off: left out of exports.'); };
+    b.querySelector('#fDel').onclick = () => { state.nodes = state.nodes.filter((x) => x !== n); state.edges = state.edges.filter((x) => x.a !== n.id && x.b !== n.id); sel = null; closeSheet(); commit('Deleted. Undo brings it back.'); };
+  });
+}
+function openEdge(k) {
+  const x = state.edges[k], A = node(x.a), B = node(x.b), r = rateCable(state, A, x.o, B, x.i, { existing: true });
+  const head = { good: '✓ Makes sense', maybe: '! Could work, check this', bad: '✕ Won\'t work' }[r.level];
+  const tr = messageTrace({ ...state, edges: [x] })[0];
+  openSheet(`<h2>${esc(A.name)} → ${esc(B.name)}</h2><p class="muted">outlet ${x.o + 1} (${esc(outs(A)[x.o]?.label || '?')}) → inlet ${x.i + 1} (${esc(ins(B)[x.i]?.label || '?')})</p>
+    <div class="verdict ${r.level}"><b>${head}</b>${r.reasons.map((s) => `<p>${esc(s)}</p>`).join('')}</div>
+    ${r.fixes.length ? '<h3>Fixes</h3><div class="row">' + fixRow(r) + '</div>' : ''}
+    ${tr ? `<div class="lane"><b>Message on this wire</b><code>${esc(tr.message)}</code> <span class="muted">· ${esc(tr.hot || '')}</span></div>` : ''}
+    <div class="row"><button id="eOff">${x.on === false ? 'Turn on' : 'Turn off'}</button><button id="eDel">Delete wire</button></div>`, (b) => {
+    b.querySelectorAll('[data-fix]').forEach((f) => { f.onclick = () => { closeSheet(); applyFix(r.fixes[+f.dataset.fix], { a: x.a, o: x.o, b: x.b, i: x.i, k }); }; });
+    b.querySelector('#eOff').onclick = () => { x.on = x.on === false; closeSheet(); commit(); };
+    b.querySelector('#eDel').onclick = () => { state.edges.splice(k, 1); sel = null; closeSheet(); commit('Wire deleted.'); };
+  });
+}
+let addCat = 'All';
+function openAdd(q = '') {
+  const cats = ['All', ...new Set(entries.map((e) => e.cat))];
+  const ql = q.toLowerCase();
+  const list = entries.filter((e) => (addCat === 'All' || e.cat === addCat) && (!ql || (e.name + ' ' + e.syntax + ' ' + e.meaning + ' ' + (AU[e.id] || '')).toLowerCase().includes(ql)));
+  openSheet(`<h2>Add a node</h2><input id="aQ" placeholder="Search: dial, filter, random, knob…" value="${esc(q)}" autocapitalize="off" autocorrect="off">
+    <div class="cats">${cats.map((c) => `<button aria-pressed="${c === addCat}" data-cat="${esc(c)}">${esc(c)}</button>`).join('')}</div>
+    <div class="list">${q ? `<button class="item" data-idea="1"><span>Idea: “${esc(q)}”</span><code>no object yet</code><small>A placeholder you can turn into a Max object later.</small></button>` : ''}
+    ${list.map((e) => `<button class="item" data-ref="${esc(e.id)}"><span>${esc(e.name)}</span><code>${esc(e.syntax)}</code><small>${esc(e.meaning)}</small></button>`).join('')}</div>`, (b) => {
+    const qi = b.querySelector('#aQ');
+    qi.oninput = () => { const v = qi.value, pos = qi.selectionStart; openAdd(v); const n = $('aQ'); n.focus(); n.setSelectionRange(pos, pos); };
+    b.querySelectorAll('[data-cat]').forEach((c) => { c.onclick = () => { addCat = c.dataset.cat; openAdd(qi.value); }; });
+    const place = () => { const st = $('stage'); return [(st.clientWidth / 2 - view.x) / view.z - 30, (st.clientHeight / 3 - view.y) / view.z]; };
+    b.querySelectorAll('[data-ref]').forEach((c) => { c.onclick = () => { const [x, y] = free(...place()); const n = add(c.dataset.ref, x, y); sel = { type: 'node', id: n.id }; closeSheet(); commit(`Added ${n.name}. Drag its bottom tab to wire it.`); }; });
+    b.querySelector('[data-idea]')?.addEventListener('click', () => { const [x, y] = free(...place()); const n = add('idea', x, y, qi.value.trim(), qi.value.trim()); n.ref = 'idea'; closeSheet(); commit('Idea added.'); });
+  });
+}
+function free(x, y) { for (let k = 0; k < 30; k++) { if (!state.nodes.some((n) => Math.abs(n.x - x) < 70 && Math.abs(n.y - y) < 50)) break; y += 55; } return [Math.max(5, x), Math.max(5, y)]; }
+function openModules() {
+  openSheet(`<h2>Modules</h2><p class="muted">Ready-made patches from the Field lab. Loading one replaces this patch; Undo brings it back.</p>
+    <div class="list">${recipes.map((r, k) => `<button class="item" data-r="${k}"><span>${esc(r.name)}</span><code>${r.items.length} nodes</code><small>${esc(r.desc)}</small></button>`).join('')}
+    <button class="item" data-sample="1"><span>Sample: rate slider</span><code>6 nodes</code><small>A toggle-driven pulse with a slider for its rate, and a range to fix.</small></button>
+    <button class="item" data-blank="1"><span>Empty patch</span><code>0 nodes</code><small>Start from nothing.</small></button></div>`, (b) => {
+    const load = (s, msg) => { stopSim(); vals.clear(); mem.clear(); state = s; sel = null; armed = null; closeSheet(); commit(msg); fit(); };
+    b.querySelectorAll('[data-r]').forEach((c) => { c.onclick = () => load(fromRecipe(recipes[+c.dataset.r]), 'Loaded ' + recipes[+c.dataset.r].name + '.'); });
+    b.querySelector('[data-sample]').onclick = () => load(sample(), 'Loaded the sample.');
+    b.querySelector('[data-blank]').onclick = () => load(blank(), 'Empty patch.');
+  });
+}
+function openCheck() {
+  const l = issues(), rep = checkPatch(state), other = rep.errors.filter((s) => !s.includes(' → '));
+  openSheet(`<h2>${l.length || other.length ? 'Things to check' : '✓ Nothing to check'}</h2><p class="muted">The same rules the desktop Lab and its .maxpat build use.</p>
+    ${l.map((x, j) => `<div class="issue ${x.r.level}"><b>${x.r.level === 'bad' ? '✕' : '!'} ${esc(x.A.name)} → ${esc(x.B.name)}, inlet ${x.e.i + 1}</b>${x.r.reasons.map((s) => `<p>${esc(s)}</p>`).join('')}<div class="row">${x.r.fixes.map((f, k) => `<button class="fix" data-i="${j}" data-f="${k}">→ ${esc(f.label)}</button>`).join('')}</div></div>`).join('')}
+    ${other.map((s) => `<div class="issue bad">${esc(s)}</div>`).join('')}
+    ${rep.notes.length ? '<h3>Notes for Max</h3>' + rep.notes.map((s) => `<div class="issue note">${esc(s)}</div>`).join('') : ''}`, (b) => {
+    b.querySelectorAll('[data-i]').forEach((f) => { f.onclick = () => { const x = l[+f.dataset.i]; closeSheet(); applyFix(x.r.fixes[+f.dataset.f], { a: x.e.a, o: x.e.o, b: x.e.b, i: x.e.i, k: x.k }); }; });
+  });
+}
+let exTab = 'lab';
+function labJSON() { return JSON.stringify({ ...state, notes: state.notes || [], collection: state.collection || [] }, null, 2); }
+function openExport() {
+  const tabs = { lab: 'Lab file', max: 'Max patch', v8: 'v8 script', msg: 'Messages' };
+  const body = exTab === 'lab' ? labJSON() : exTab === 'max' ? JSON.stringify(toMaxpat(state), null, 2) : exTab === 'v8' ? toV8Builder(state)
+    : messageTrace(state).map((t) => `${t.from} out ${t.outlet} → ${t.to || ''} in ${t.inlet || ''}: ${t.message}  (${t.hot})`).join('\n') || 'No wires yet.';
+  const help = { lab: 'Paste into a file named lab-state.json, or use Import in the desktop Field lab. Same format, same rules.', max: 'Save as a .maxpat file and open it in Max, or copy and use File › New From Clipboard in Max.', v8: 'Paste into a [v8] box script and send it bang: it builds the patch in the open patcher.', msg: 'What travels down each wire, as Max\'s print would show it.' }[exTab];
+  openSheet(`<h2>Export</h2><div class="seg">${Object.entries(tabs).map(([k, t]) => `<button aria-pressed="${k === exTab}" data-t="${k}">${t}</button>`).join('')}</div>
+    <p class="muted">${esc(help)}</p><div class="row"><button class="primary" id="xCopy">Copy</button><span class="muted" id="xMsg" style="align-self:center"></span></div><pre id="xOut">${esc(body)}</pre>
+    <h3>Import</h3><p class="muted">Paste a Lab file (lab-state.json) to open it here.</p><textarea id="xIn" placeholder="{ &quot;nodes&quot;: … }"></textarea><div class="row"><button id="xLoad">Open pasted patch</button></div>`, (b) => {
+    b.querySelectorAll('[data-t]').forEach((t) => { t.onclick = () => { exTab = t.dataset.t; openExport(); }; });
+    b.querySelector('#xCopy').onclick = async () => {
+      try { await navigator.clipboard.writeText(body); b.querySelector('#xMsg').textContent = 'Copied.'; }
+      catch { const r = document.createRange(); r.selectNodeContents(b.querySelector('#xOut')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); b.querySelector('#xMsg').textContent = 'Selected: use your copy command.'; }
+    };
+    b.querySelector('#xLoad').onclick = () => {
+      try { const s = JSON.parse(b.querySelector('#xIn').value); s.notes ||= []; s.collection ||= []; if (!Number.isInteger(s.next)) s.next = Math.max(0, ...s.nodes.map((n) => n.id)) + 1;
+        if (!validState(s)) throw Error('not a Field lab patch'); stopSim(); vals.clear(); mem.clear(); state = s; sel = null; closeSheet(); commit('Opened the pasted patch.'); fit(); }
+      catch (err) { b.querySelector('#xIn').setCustomValidity(''); status('Could not open it: ' + err.message); b.querySelector('#xMsg').textContent = 'Could not open: ' + err.message; }
+    };
+  });
+}
+
+// ---------- bar ----------
+$('addBtn').onclick = () => openAdd();
+$('modBtn').onclick = openModules;
+$('exportBtn').onclick = openExport;
+$('checkBtn').onclick = openCheck;
+$('undoBtn').onclick = undo;
+$('lockBtn').onclick = () => {
+  locked = !locked; $('lockBtn').setAttribute('aria-pressed', locked); $('lockBtn').textContent = locked ? 'Edit' : 'Play';
+  armed = null; cands = []; sel = null;
+  if (!locked) { stopSim(); vals.clear(); mem.clear(); }
+  render(); status(locked ? 'Playing: tap toggles and buttons, drag sliders, dials and numbers. Values show beside each box.' : 'Editing.');
+};
+$('title').onchange = () => { state.title = $('title').value.trim() || 'Untitled patch'; commit('Renamed the patch.'); };
+document.addEventListener('keydown', (e) => {
+  if ((e.metaKey || e.ctrlKey) && e.key === 'z' && !e.target.closest('input,textarea')) { e.preventDefault(); undo(); }
+  if (e.key === 'Escape') { closeSheet(); armed = null; cands = []; render(); }
+});
+let touched = false;
+$('stage').addEventListener('pointerdown', () => { touched = true; }, { capture: true });
+const ro = new ResizeObserver(() => (touched ? applyView() : fit())); ro.observe($('stage'));
+
+render(); fit();
+status(state.desc || 'Ready.');
+
+}
+</script>
+</body>
+</html>

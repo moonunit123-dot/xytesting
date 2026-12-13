@@ -59,3 +59,14 @@ npm run build    # Lab state -> patches/generated/<title>.maxpat
 - **Notes with Claude:** stored in `sessions/lab-state.json`. Claude reads and edits that file, and the open Lab updates live.
 
 The first Lab (`../index.html`, dark, browser storage only) is kept as the original handoff.
+
+## Field companion (phone)
+
+A phone-sized sketchbook for the same patches, published as a private Claude artifact: https://claude.ai/artifact/XiTa9kVtHwsuCyU9rVzcoE
+
+- Drag from an output (bottom tab) to an input (top tab). Wires snap and turn green, amber or red with the reason; a tap on an output shows faded suggestions. Drag a wire off an input to disconnect it (as in Audulus).
+- Play locks the patch: tap toggles and buttons, drag sliders, dials and numbers, and watch values move.
+- Export copies the Lab file (lab-state.json, opens in the desktop Lab via Import), the .maxpat, the v8 builder script or the message list. Import pastes a Lab file back in.
+- Each node also shows its nearest Audulus idea.
+- Source: `tools/companion/`. `npm run companion` builds `dist/field-companion.html` with the Lab's own `library.mjs`, `rules.mjs` and `patch.mjs` inlined, so exports match the desktop Lab exactly. Republish that file to update the artifact.
+- Patches are kept in the phone's browser only. Export to keep or move one.
