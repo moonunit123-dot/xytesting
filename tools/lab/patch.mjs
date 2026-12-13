@@ -3,7 +3,8 @@
 //   checkPatch(state)    structural check: ids, endpoints, port ranges, domains
 //   toV8Builder(state)   the same patch as v8 patcher-scripting code
 //   messageTrace(state)  each cable written as the message it carries
-import { entryOf, lib, inletKind, UI_SIZE, sendsFloat, takesInt } from './library.mjs';
+import { entryOf, lib, UI_SIZE, inletKind } from './library.mjs';
+import { rateCable } from './rules.mjs';
 
 const UI = new Set(['number', 'flonum', 'message', 'button', 'toggle', 'slider', 'comment', 'live.dial', 'v8ui']);
 export const nid = (n) => 'N' + String(n.id).padStart(3, '0');
@@ -54,7 +55,7 @@ export function toMaxpat(state) {
 
 // Returns { ok, errors[], warnings[] }. Errors mean Max would misload or drop cables.
 export function checkPatch(state, maxpat = toMaxpat(state)) {
-  const errors = [], warnings = [];
+  const errors = [], warnings = [], notes = [];
   const boxes = maxpat.patcher.boxes.map((b) => b.box);
   const byId = new Map();
   for (const b of boxes) {
@@ -75,24 +76,21 @@ export function checkPatch(state, maxpat = toMaxpat(state)) {
     const k = `${sa}:${so}>${da}:${di}`;
     if (seen.has(k)) warnings.push(`Cable ${k} is doubled`);
     seen.add(k);
-    const a = entryOf(nodeOf(sa)), b = entryOf(nodeOf(da));
-    const out = a.outputs[so], inp = b.inputs[di];
-    if (out && inp && out.domain === 'signal' && inp.domain === 'message') warnings.push(`${label(nodeOf(sa))} sends a signal into ${label(nodeOf(da))} inlet ${di + 1}, which expects messages (use snapshot~)`);
     const na = nodeOf(sa), nb = nodeOf(da);
-    if (na && nb && di === 0 && sendsFloat(na) && takesInt(nb)) warnings.push(`${label(na)} sends decimals into ${label(nb)}, a whole-number box: the decimals are dropped (0.7 becomes 0). Use a flonum, or scale to a whole-number range.`);
-    if (na && nb && nb.ref === 'metro' && di === 1 && sendsFloat(na) === false && na.ref === 'number') {
-      const src = state.edges.find((x) => x.b === na.id); const up = src && nodeOf('obj-' + src.a);
-      if (up && ['scale', 'zmap'].includes(up.ref)) { const hi = Math.max(...up.syntax.split(/\s+/).slice(3, 5).map(Number)); if (hi <= 5) warnings.push(`${label(nb)} gets its interval from ${label(up)}, which outputs at most ${hi}. The interval is in milliseconds, so that is far too fast. Try "${up.syntax.split(/\s+/).slice(0, 3).join(' ')} 1000. 50." instead.`); }
+    if (na && nb && so < s.numoutlets && di < d.numinlets) {
+      const r = rateCable(state, na, so, nb, di, { existing: true });
+      const where = `${label(na)} → ${label(nb)} inlet ${di + 1}: `;
+      if (r.level === 'bad') errors.push(where + r.reasons.join(' '));
+      if (r.level === 'maybe') warnings.push(where + r.reasons.join(' '));
     }
-    if (out && inp && out.domain === 'message' && inp.domain === 'signal') warnings.push(`${label(nodeOf(da))} inlet ${di + 1} wants a signal (use sig~ or line~)`);
   }
   const refs = new Set(state.nodes.filter((n) => n.on !== false).map((n) => n.ref));
   if (refs.has('plugin~') || refs.has('plugout~') || refs.has('live.dial') || refs.has('live.remote~'))
-    warnings.push('Uses Max for Live objects: open it inside a Max device in Live, not standalone Max');
-  if (refs.has('v8') || refs.has('v8ui')) warnings.push('Uses v8: put src/max on the Max search path so the script is found');
-  if (refs.has('idea')) warnings.push('Idea nodes are written as comments; they do nothing in Max');
+    notes.push('Uses Max for Live objects: open it inside a Max device in Live, not standalone Max');
+  if (refs.has('v8') || refs.has('v8ui')) notes.push('Uses v8: put src/max on the Max search path so the script is found');
+  if (refs.has('idea')) notes.push('Idea nodes are written as comments; they do nothing in Max');
   for (const n of state.nodes) if (n.ref !== 'idea' && !lib[n.ref]) errors.push(`${nid(n)} uses unknown object "${n.ref}"`);
-  return { ok: errors.length === 0, errors, warnings };
+  return { ok: errors.length === 0, errors, warnings, notes };
 }
 const label = (n) => (n ? `${n.name} [${n.syntax.split(' ')[0] || n.ref}]` : '?');
 

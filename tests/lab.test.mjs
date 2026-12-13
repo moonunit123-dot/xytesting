@@ -88,3 +88,27 @@ test('ports follow the object text', async () => {
   assert.deepEqual(n('pack', 'pack 0 0').inputs.map(inletKind), ['hot', 'cold']);
   assert.equal(inletKind({ label: 'audio', domain: 'signal' }, 0), 'signal');
 });
+
+test('cable rules: bad, maybe, good, and their fixes', async () => {
+  const { rateCable, suggestNext } = await import('../tools/lab/rules.mjs');
+  const N = (id, ref, syntax) => ({ id, ref, syntax, name: ref, x: 0, y: 0, on: true });
+  const sl = N(1, 'slider', 'slider'), sc = N(2, 'scale', 'scale 0 127 0. 1.'), nb = N(3, 'number', 'number'), me = N(4, 'metro', 'metro 250'), li = N(5, 'line~', 'line~'), fl = N(6, 'flonum', 'flonum'), tg = N(7, 'toggle', 'toggle');
+  const st = { nodes: [sl, sc, nb, me, li, fl, tg], edges: [{ a: 1, o: 0, b: 2, i: 0 }, { a: 2, o: 0, b: 3, i: 0 }] };
+  // audio into a number inlet: bad, with a converter offered
+  const bad = rateCable(st, li, 0, fl, 0);
+  assert.equal(bad.level, 'bad'); assert.equal(bad.fixes[0].insert.ref, 'snapshot~');
+  // numbers into audio-only inlet: bad, line~ offered
+  assert.equal(rateCable(st, fl, 0, N(8, '*~', '*~'), 0).fixes[0].insert.ref, 'line~');
+  // decimals into a whole-number box: maybe, swap to flonum
+  const trunc = rateCable(st, sc, 0, nb, 0, { existing: true });
+  assert.equal(trunc.level, 'maybe'); assert.equal(trunc.fixes[0].swap.ref, 'flonum');
+  // 0-1 into metro's interval: maybe, retext the upstream scale
+  const ms = rateCable(st, nb, 0, me, 1);
+  assert.equal(ms.level, 'maybe'); assert.equal(ms.fixes[0].retext.syntax, 'scale 0 127 1000 50');
+  // toggle into metro's left inlet: good
+  assert.equal(rateCable(st, tg, 0, me, 0).level, 'good');
+  // same cable twice and self-cables are bad
+  assert.equal(rateCable(st, sl, 0, sc, 0).level, 'bad');
+  assert.equal(rateCable(st, sl, 0, sl, 0).level, 'bad');
+  assert.ok(suggestNext(sl, 0).some((x) => x.ref === 'scale'));
+});

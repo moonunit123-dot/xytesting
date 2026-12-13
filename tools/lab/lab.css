@@ -189,3 +189,28 @@ label.check { color: var(--ink); display: flex; align-items: center; gap: 6px; }
 .check .warn { color: var(--warn); } .check .err { color: var(--error); } .check .ok { color: var(--ok); }
 .lane .maxbox.uibox { zoom: 2; }
 .card .maxbox.uibox { zoom: 1.4; }
+
+/* --- cable intelligence --- */
+:root { --good: #3F7A4A; }
+.port.cand-good { box-shadow: 0 0 0 2px var(--good); }
+.port.cand-maybe { box-shadow: 0 0 0 2px var(--warn); }
+.port.cand-bad { box-shadow: 0 0 0 1px var(--error); opacity: .6; }
+.port.snapped { transform: scale(1.5); }
+.node.ghost { opacity: .55; }
+.node.ghost .box { border-style: dashed; cursor: copy; background: transparent; }
+.node.ghost .name { background: none; color: var(--ink-2); font-style: italic; }
+.node.ghost:hover { opacity: .9; }
+.snaptip { position: absolute; z-index: 20; max-width: 260px; padding: 5px 8px; font-size: 12px; line-height: 1.35; background: var(--sheet); border: 1px solid; border-radius: 2px; pointer-events: none; box-shadow: 0 8px 24px rgb(0 0 0 / .12); }
+.snaptip.good { border-color: var(--good); color: var(--good); }
+.snaptip.maybe { border-color: var(--warn); color: #7a5508; }
+.snaptip.bad { border-color: var(--error); color: var(--error); }
+.issue { border-left: 3px solid; padding: 4px 0 6px 10px; }
+.issue.maybe { border-color: var(--warn); } .issue.bad { border-color: var(--error); }
+.issuehead { border: 0; padding: 0; font-weight: 600; text-align: left; color: var(--ink); }
+.issuehead:hover { text-decoration: underline; }
+.issue .why { color: var(--ink-2); margin: 2px 0 4px; }
+.fixes { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+button.fix { font-size: 12px; padding: 4px 8px; border-color: var(--ink-2); background: var(--sheet); }
+button.fix::before { content: "→ "; color: var(--ink-3); }
+.verdict { margin-top: 12px; padding: 8px 10px; border-left: 3px solid; background: var(--sheet); font-size: var(--t-sm); display: grid; gap: 4px; }
+.verdict.good { border-color: var(--good); } .verdict.maybe { border-color: var(--warn); } .verdict.bad { border-color: var(--error); }

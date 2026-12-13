@@ -2,6 +2,8 @@
 // so Claude Code can read and edit the same patch; the page reloads when the file changes on disk.
 import { entries, lib, recipes, recipeState, entryOf, validState, refFromText, inletKind, UI_SIZE } from './library.mjs';
 import { toMaxpat, toV8Builder, messageTrace, checkPatch, nid } from './patch.mjs';
+import { rateCable, suggestNext } from './rules.mjs';
+const LEVEL = { good: '#3F7A4A', maybe: '#B07A12', bad: '#B3261E' };
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, text) => { const a = document.createElement(tag); if (cls) a.className = cls; if (text !== undefined) a.textContent = text; return a; };
@@ -166,16 +168,38 @@ function retext(n, text) {
   status(dropped ? `${dropped} cable${dropped > 1 ? 's' : ''} removed: the box no longer has those ports.` : refFromText(text) ? `Now a [${text.split(' ')[0]}] box.` : 'Updated.');
 }
 const compat = (a, b) => a.domain === 'concept' || b.domain === 'concept' || b.domain === 'mixed' || a.domain === b.domain;
+// Connect the armed outlet to inlet i of n. Wrong cables are refused, or fixed with a converter box.
 function wireTo(n, i) {
   if (!armed) { status('Click an outlet first: a tab on the bottom edge of a box.'); return; }
-  const a = node(armed.a), out = entryOf(a).outputs[armed.o], inp = entryOf(n).inputs[i];
-  if (a.id === n.id) { status('Pick a different box.'); return; }
-  if (!compat(out, inp)) { status(out.domain === 'signal' ? 'That inlet takes numbers, not audio. Put a snapshot~ in between.' : 'That inlet wants audio (signal). Put a sig~ or line~ in between.'); return; }
-  let k = state.edges.findIndex((e) => e.a === a.id && e.o === armed.o && e.b === n.id && e.i === i);
-  if (k < 0) { state.edges.push({ a: a.id, o: armed.o, b: n.id, i, on: true }); k = state.edges.length - 1; }
-  sel = { type: 'edge', k }; armed = null; save(); renderAll();
-  status('Cabled. The right-hand panel shows what this cable carries.');
+  const a = node(armed.a), o = armed.o, r = rateCable(state, a, o, n, i);
+  if (r.level === 'bad') {
+    const fix = r.fixes.find((f) => f.insert);
+    if (fix) { applyFix(fix, { a: a.id, o, b: n.id, i }); status(`${r.reasons[0]} Added [${fix.insert.syntax}] in between.`); return; }
+    status('✕ ' + r.reasons[0]); return;
+  }
+  state.edges.push({ a: a.id, o, b: n.id, i, on: true });
+  sel = { type: 'edge', k: state.edges.length - 1 }; armed = null; snapped = null; save(); renderAll();
+  status(r.level === 'good' ? '✓ ' + r.reasons[0] : `! Cabled, but: ${r.reasons[0]}${r.fixes.length ? ' A fix is in the right-hand panel.' : ''}`);
 }
+// Apply a suggested fix to a cable (existing: k given) or to a cable about to be made.
+function applyFix(fix, { a, o, b, i, k }) {
+  if (fix.insert) {
+    const A = node(a), B = node(b), ea = entryOf(A), eb = entryOf(B);
+    const x = Math.round(((portX(A, o, ea.outputs.length) + portX(B, i, eb.inputs.length)) / 2 - 20) / 5) * 5;
+    const y = Math.round(((A.y + 16 + H(A) + B.y) / 2 - 19) / 5) * 5;
+    const m = add(fix.insert.ref, x, Math.max(5, y), undefined, fix.insert.syntax);
+    if (k !== undefined) state.edges.splice(k, 1);
+    state.edges.push({ a, o, b: m.id, i: 0, on: true }, { a: m.id, o: 0, b, i, on: true });
+    sel = { type: 'node', id: m.id };
+  } else if (fix.retext) { const n = node(fix.retext.id); retext(n, fix.retext.syntax); sel = { type: 'node', id: n.id }; }
+  else if (fix.swap) {
+    const n = node(fix.swap.id);
+    if (n.name === lib[n.ref]?.name) n.name = lib[fix.swap.ref].name;
+    n.ref = fix.swap.ref; n.syntax = fix.swap.syntax; sel = { type: 'node', id: n.id };
+  }
+  armed = null; snapped = null; save(); renderAll();
+}
+const fixButtons = (r, ctx) => { const b = el('div', 'fixes'); for (const f of r.fixes) b.append(btn(f.label, () => { applyFix(f, ctx); status('Fixed: ' + f.label.replace(/^./, (c) => c.toLowerCase()) + '. ⌘Z undoes it.'); }, 'fix')); return b; };
 function status(s) { $('status').textContent = s; }
 
 // ---------- canvas ----------
@@ -205,7 +229,10 @@ function renderCanvas() {
     box.title = `${n.name} · ${e.name}`;
     for (const [side, ps] of [['in', e.inputs], ['out', e.outputs]]) ps.forEach((pp, j) => {
       const kind = side === 'in' ? inletKind(pp, j) : pp.domain === 'signal' ? 'signal' : 'out';
-      const b = el('button', `port ${side} ${kind}` + (side === 'out' && armed?.a === n.id && armed.o === j ? ' armed' : ''));
+      let cand = '';
+      if (side === 'in' && armed && armed.a !== n.id) cand = ' cand-' + rateCable(state, node(armed.a), armed.o, n, j).level;
+      if (side === 'in' && snapped && snapped.n.id === n.id && snapped.i === j) cand += ' snapped';
+      const b = el('button', `port ${side} ${kind}${cand}` + (side === 'out' && armed?.a === n.id && armed.o === j ? ' armed' : ''));
       b.style.left = (portX(n, j, ps.length) - n.x - 1) + 'px';
       b.title = side === 'in' ? `Inlet ${j + 1}: ${pp.label} · ${kind === 'hot' ? 'hot, makes the box send' : kind === 'cold' ? 'cold, only stores' : 'signal'}` : `Outlet ${j + 1}: ${pp.label}${kind === 'signal' ? ' · signal' : ''}`;
       b.setAttribute('aria-label', b.title);
@@ -239,10 +266,46 @@ function renderCanvas() {
     a.append(box);
     holder.append(a);
   }
+  for (const g of ghosts()) {   // suggested next boxes, faded, while cabling
+    const a = el('div', 'node ghost'); a.style.left = g.x + 'px'; a.style.top = g.y + 'px';
+    const n = { ref: g.ref, syntax: g.syntax, name: g.why, id: 0 }, c = cls(n);
+    a.append(el('div', 'name', '+ ' + g.why));
+    const box = el('div', 'box ' + (UI_SIZE[c] ? 'uibox' : 'obj')); box.style.width = W(n) + 'px'; box.style.height = H(n) + 'px';
+    box.append(face(c, g.syntax, g.why, sampleOf(lib[g.ref])));
+    box.title = `Add [${g.syntax}] here and cable it`;
+    box.onclick = (ev) => { ev.stopPropagation(); const from = armed; const m = add(g.ref, g.x, g.y, undefined, g.syntax); state.edges.push({ a: from.a, o: from.o, b: m.id, i: 0, on: true }); sel = { type: 'node', id: m.id }; armed = null; snapped = null; save(); renderAll(); status(`Added [${g.syntax}] to ${g.why}.`); };
+    a.append(box); holder.append(a);
+  }
   drawWires();
   $('canvas').classList.toggle('cabling', !!armed);
 }
 let pointer = null;   // last mouse position on the canvas, for the cable preview
+let snapped = null;   // {n, i, r}: the inlet the cable is pulled towards
+const inletXY = (n, i) => [portX(n, i, entryOf(n).inputs.length) + 5, n.y + 16];
+const outletXY = (n, o) => [portX(n, o, entryOf(n).outputs.length) + 5, n.y + 16 + H(n)];
+function candidates() {
+  if (!armed) return [];
+  const a = node(armed.a), list = [];
+  for (const n of state.nodes) if (n.id !== a.id) entryOf(n).inputs.forEach((_, i) => list.push({ n, i, r: rateCable(state, a, armed.o, n, i) }));
+  return list;
+}
+function ghosts() {
+  if (!armed) return [];
+  const a = node(armed.a), [ox, oy] = outletXY(a, armed.o);
+  return suggestNext(a, armed.o).slice(0, 2).map((g, k) => {
+    let x = Math.max(5, ox - 5 + k * 170), y = oy + 50;
+    while (state.nodes.some((n) => Math.abs(n.y - y) < 50 && x < n.x + W(n) + 10 && n.x < x + 140)) x += 60;
+    return { ...g, x: Math.min(x, CW - 160), y: Math.min(y, CH - 60) };
+  });
+}
+function snapTo(px, py) {
+  let best = null, bestD = 42 / zoom;
+  for (const c of candidates()) {
+    const [x, y] = inletXY(c.n, c.i), d = Math.hypot(px - x, py - y) - (c.r.level === 'good' ? 8 : 0);   // good inlets pull harder
+    if (d < bestD) { bestD = d; best = c; }
+  }
+  return best;
+}
 function drawWires() {
   const svg = $('wires'); svg.replaceChildren();
   const path = (d, stroke, width, dash) => { const p = document.createElementNS(NS, 'path'); p.setAttribute('d', d); p.setAttribute('fill', 'none'); p.setAttribute('stroke', stroke); p.setAttribute('stroke-width', width); if (dash) p.setAttribute('stroke-dasharray', dash); svg.append(p); return p; };
@@ -252,16 +315,39 @@ function drawWires() {
     const ea = entryOf(a), eb = entryOf(b), out = ea.outputs[e.o]; if (!out || !eb.inputs[e.i]) return;
     const d = curve(portX(a, e.o, ea.outputs.length) + 5, a.y + 16 + H(a), portX(b, e.i, eb.inputs.length) + 5, b.y + 16);
     const on = e.on !== false && a.on !== false && b.on !== false, chosen = sel?.type === 'edge' && sel.k === k;
-    const col = chosen ? '#C8401A' : on ? '#1C1B19' : '#8C877D';
+    const level = on ? rateCable(state, a, e.o, b, e.i, { existing: true }).level : 'good';
+    const col = chosen ? '#C8401A' : !on ? '#8C877D' : level === 'good' ? '#1C1B19' : LEVEL[level];
     if (out.domain === 'signal') { path(d, col, 3.5, on ? null : '3 4'); if (on) path(d, '#FBFAF6', 1.2, '4 3'); }
     else path(d, col, chosen ? 2 : 1.25, on ? null : '3 4');
     const hit = path(d, 'transparent', 12); hit.style.cursor = 'pointer'; hit.style.pointerEvents = 'stroke';
     hit.onclick = (ev) => { ev.stopPropagation(); sel = { type: 'edge', k }; armed = null; renderCanvas(); renderInspector(); };
+    if (level !== 'good') {   // a small marker in the middle of a doubtful cable
+      const mid = hit.getPointAtLength(hit.getTotalLength() / 2), t = document.createElementNS(NS, 'g');
+      t.innerHTML = `<circle cx="${mid.x}" cy="${mid.y}" r="7" fill="${LEVEL[level]}"/><text x="${mid.x}" y="${mid.y + 3.5}" text-anchor="middle" font-size="10" font-weight="700" fill="#fff" font-family="sans-serif">${level === 'bad' ? '×' : '!'}</text>`;
+      t.style.cursor = 'pointer'; t.onclick = hit.onclick; svg.append(t);
+    }
   });
-  if (armed && pointer) {
-    const a = node(armed.a), ea = entryOf(a);
-    path(curve(portX(a, armed.o, ea.outputs.length) + 5, a.y + 16 + H(a), pointer[0], pointer[1]), '#C8401A', 1.5, '4 3').style.pointerEvents = 'none';
+  if (armed) {   // faded suggestions: every sensible inlet, and the suggested boxes
+    const a = node(armed.a), [ox, oy] = outletXY(a, armed.o);
+    for (const c of candidates()) if (c.r.level !== 'bad' && !(snapped && snapped.n.id === c.n.id && snapped.i === c.i)) {
+      const [x, y] = inletXY(c.n, c.i);
+      const p = path(curve(ox, oy, x, y), LEVEL[c.r.level], 1.25, '2 4'); p.style.opacity = c.r.level === 'good' ? 0.45 : 0.3; p.style.pointerEvents = 'none';
+    }
+    for (const g of ghosts()) { const p = path(curve(ox, oy, g.x + 5, g.y + 16), '#8C877D', 1.25, '2 4'); p.style.opacity = 0.6; p.style.pointerEvents = 'none'; }
   }
+  if (armed && pointer) {
+    const a = node(armed.a), [ox, oy] = outletXY(a, armed.o);
+    const [ex, ey] = snapped ? inletXY(snapped.n, snapped.i) : pointer;
+    const col = snapped ? LEVEL[snapped.r.level] : '#C8401A';
+    const p = path(curve(ox, oy, ex, ey), col, snapped ? 2.5 : 1.5, snapped ? null : '4 3'); p.style.pointerEvents = 'none';
+  }
+  const tip = $('snapTip');
+  if (armed && snapped && pointer) {
+    const [x, y] = inletXY(snapped.n, snapped.i), r = snapped.r;
+    const fix = r.level === 'bad' && r.fixes.find((f) => f.insert);
+    tip.textContent = (r.level === 'good' ? '✓ ' : r.level === 'maybe' ? '! ' : '✕ ') + r.reasons[0] + (fix ? ` Click to add [${fix.insert.syntax}] between.` : '');
+    tip.className = 'snaptip ' + r.level; tip.style.left = x + 10 + 'px'; tip.style.top = y - 34 + 'px'; tip.hidden = false;
+  } else tip.hidden = true;
 }
 
 // ---------- inspector: Max / Script / Message ----------
@@ -352,6 +438,11 @@ function inspectEdge(edge, lanes, details) {
     lane('Script', el('pre', '', `// make this cable\np.connect(n${a.id}, ${edge.o}, n${b.id}, ${edge.i});\n\n// what ${a.name} does, in v8\n${signal ? '// nothing: signals stay in MSP' : `outlet(${edge.o}, ${jsAtoms(msg)});`}`)),
     lane('Message', flow(msg, '', `${b.name} · ${kind}`)),
   );
+  const rate = rateCable(state, a, edge.o, b, edge.i, { existing: true });
+  const verdict = el('div', 'verdict ' + rate.level);
+  verdict.append(el('strong', '', rate.level === 'good' ? '✓ Makes sense' : rate.level === 'maybe' ? '! Could work, check this' : '✕ Won\'t work'), el('div', '', rate.reasons.join(' ')));
+  if (rate.fixes.length) verdict.append(fixButtons(rate, { a: edge.a, o: edge.o, b: edge.b, i: edge.i, k: sel.k }));
+  details.append(verdict);
   const actions = el('div', 'bar'); actions.style.marginTop = '14px';
   actions.append(btn(edge.on === false ? 'Turn on' : 'Turn off', () => { edge.on = edge.on === false; save(); renderAll(); }), el('span', 'grow'), btn('Delete', removeSelected, 'quiet'));
   details.append(actions);
@@ -399,6 +490,7 @@ async function build() {
     rep.append(el('div', r.ok ? 'ok' : 'err', r.written ? `Wrote ${r.file}` : 'Not written: fix the problems below first.'));
     for (const x of r.errors) rep.append(el('div', 'err', '✕ ' + x));
     for (const x of r.warnings) rep.append(el('div', 'warn', '! ' + x));
+    for (const x of r.notes || []) rep.append(el('div', 'muted', x));
   } catch (e) { rep.replaceChildren(el('div', 'err', 'Build failed: ' + e.message)); }
 }
 
@@ -477,11 +569,25 @@ function switchTab(t) {
 }
 // Live check under the canvas: what Build would warn about, as you patch.
 function renderCheck() {
-  const c = checkPatch(state), box = $('check'); box.replaceChildren();
-  const items = [...c.errors.map((x) => ['err', x]), ...c.warnings.map((x) => ['warn', x])];
-  if (!items.length) { box.append(el('div', 'ok', '✓ Nothing to check')); return; }
-  box.append(el('div', 'checkhead', `${items.length} thing${items.length > 1 ? 's' : ''} to check`));
-  for (const [k, x] of items) box.append(el('div', k, (k === 'err' ? '✕ ' : '! ') + x));
+  const box = $('check'); box.replaceChildren();
+  const items = [];
+  state.edges.forEach((e, k) => {
+    const a = node(e.a), b = node(e.b); if (!a || !b || e.on === false || a.on === false || b.on === false) return;
+    const r = rateCable(state, a, e.o, b, e.i, { existing: true });
+    if (r.level !== 'good') items.push({ r, k, e, a, b });
+  });
+  const c = checkPatch(state), other = c.errors.filter((x) => !x.includes('→'));
+  if (!items.length && !other.length) box.append(el('div', 'ok', '✓ Nothing to check'));
+  else box.append(el('div', 'checkhead', `${items.length + other.length} thing${items.length + other.length > 1 ? 's' : ''} to check`));
+  for (const x of other) box.append(el('div', 'err', '✕ ' + x));
+  for (const { r, k, e, a, b } of items) {
+    const row = el('div', 'issue ' + r.level);
+    const head = el('button', 'issuehead', `${r.level === 'bad' ? '✕' : '!'} ${a.name} → ${b.name}, inlet ${e.i + 1}`);
+    head.onclick = () => { sel = { type: 'edge', k }; renderCanvas(); renderInspector(); };
+    row.append(head, el('div', 'why', r.reasons.join(' ')), fixButtons(r, { a: e.a, o: e.o, b: e.b, i: e.i, k }));
+    box.append(row);
+  }
+  for (const x of c.notes) box.append(el('div', 'muted small', x));
 }
 function renderAll() {
   $('title').textContent = state.title || 'Untitled';
@@ -508,8 +614,16 @@ $('undo').onclick = () => undo(undoStack, redoStack, 'undo');
 $('redo').onclick = () => undo(redoStack, undoStack, 'redo');
 document.querySelectorAll('[data-tr]').forEach((b) => (b.onclick = () => { tr = b.dataset.tr; renderTranslate(); }));
 $('copyTr').onclick = () => slice('Copy ' + { msg: 'messages', max: 'Max patch', js: 'v8 script' }[tr], trText());
-$('canvas').onclick = (ev) => { if (ev.target === $('canvas') || ev.target === $('wires') || ev.target === $('nodes')) { armed = null; sel = null; renderCanvas(); renderInspector(); } };
-$('canvas').onpointermove = (ev) => { if (!armed) return; const r = $('canvas').getBoundingClientRect(); pointer = [(ev.clientX - r.left) / zoom, (ev.clientY - r.top) / zoom]; drawWires(); };
+$('canvas').onclick = (ev) => {
+  if (armed && snapped) return wireTo(snapped.n, snapped.i);   // magnetic: click near an inlet to land on it
+  if (ev.target === $('canvas') || ev.target === $('wires') || ev.target === $('nodes')) { armed = null; snapped = null; sel = null; renderCanvas(); renderInspector(); }
+};
+$('canvas').onpointermove = (ev) => {
+  if (!armed) return;
+  const r = $('canvas').getBoundingClientRect(); pointer = [(ev.clientX - r.left) / zoom, (ev.clientY - r.top) / zoom];
+  const s2 = snapTo(...pointer), changed = (s2?.n.id ?? -1) !== (snapped?.n.id ?? -1) || s2?.i !== snapped?.i;
+  snapped = s2; if (changed) renderCanvas(); else drawWires();
+};
 $('yes').onclick = async () => { const t = $('slice').value; try { await navigator.clipboard.writeText(t); $('confirm').close(); status('Copied.'); } catch { $('slice').select(); $('confirmTitle').textContent = 'Clipboard blocked: press ⌘C'; } };
 $('no').onclick = () => $('confirm').close();
 $('commitNote').onclick = () => { const t = $('draft').value.trim(); if (!t) return; state.notes.push({ kind: $('noteKind').value, text: t }); $('draft').value = ''; save(); renderNotes(); };
@@ -520,7 +634,7 @@ document.addEventListener('keydown', (ev) => {
   if (/INPUT|TEXTAREA|SELECT/.test(ev.target.tagName) || $('confirm').open) return;
   const mod = ev.metaKey || ev.ctrlKey;
   if (mod && ev.key.toLowerCase() === 'z') { ev.preventDefault(); return ev.shiftKey ? undo(redoStack, undoStack, 'redo') : undo(undoStack, redoStack, 'undo'); }
-  if (ev.key === 'Escape') { armed = null; renderCanvas(); status('Cancelled.'); }
+  if (ev.key === 'Escape') { armed = null; snapped = null; renderCanvas(); status('Cancelled.'); }
   if ((ev.key === 'Delete' || ev.key === 'Backspace') && (sel?.type === 'node' || sel?.type === 'edge')) { ev.preventDefault(); removeSelected(); }
 });
 

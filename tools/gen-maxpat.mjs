@@ -33,6 +33,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const r = build(state, out && resolve(out), force);
   for (const e of r.errors) console.error('error   ' + e);
   for (const w of r.warnings) console.warn('warning ' + w);
+  for (const w of r.notes) console.log('note    ' + w);
   console.log(r.written ? 'wrote   ' + r.file : 'not written (fix errors or pass --force)');
   process.exit(r.ok ? 0 : 1);
 }

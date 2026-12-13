@@ -9,6 +9,7 @@ Parent: `../../AGENTS.md` (DEV). Spec: `docs/spec/00_README_oai.md`. Claude is t
 - To answer Paddy in the Lab, append `{"kind": "Claude", "text": "..."}` to `notes`. Don't delete his notes.
 - `sessions/` is git-ignored (personal workspace). `sessions/max-log.jsonl` holds OSC from Max (not `/xy/out`), capped at 1 MB.
 - Library (objects, Max/Script/Message mapping, recipes): `tools/lab/library.mjs`. One source for the Lab, the generator and the tests.
+- Cable rules (good / maybe / bad, reasons, fixes, suggested next boxes, typical ranges): `tools/lab/rules.mjs`. The checker uses the same rules, so Build and the canvas agree.
 
 ## Build and check
 - `npm test` runs the pure core, generator, checker, OSC and v8 adapter tests.
