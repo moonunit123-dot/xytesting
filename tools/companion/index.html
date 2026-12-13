@@ -11,6 +11,7 @@
 </head>
 <body>
 <header class="top">
+  <nav class="tabs" aria-label="View"><button data-tab="patch" aria-pressed="true">Patch</button><button data-tab="math" aria-pressed="false">Math</button></nav>
   <input id="title" aria-label="Patch title" spellcheck="false">
   <button id="checkBtn" class="pill" aria-label="Check the patch"><i id="checkDot"></i><span id="checkTxt">Check</span></button>
 </header>
@@ -20,6 +21,23 @@
   <div id="tip" role="status" hidden></div>
   <p id="hint">Drag from an output (bottom tab) to an input (top tab). Pinch to zoom, double-tap to fit.</p>
 </main>
+
+<section id="math" hidden aria-label="Range maths">
+  <div class="mtop"><div><span class="mlab">in</span> <b id="mIn">0</b></div><div class="mres"><span class="mlab">out</span> <b id="mOut">0</b></div></div>
+  <svg id="mSlider" class="mslider" tabindex="0" role="slider" aria-label="Representative input, 0 to 100" aria-valuemin="0" aria-valuemax="100"></svg>
+  <p id="mNote" class="muted"></p>
+  <div class="mkey"><span><i style="background:var(--buffer)"></i>buffer</span><span><i style="background:var(--hold)"></i>hold</span><span><i style="background:var(--steps)"></i>steps</span><span><i style="background:var(--cap)"></i>cap</span><span><i style="background:var(--scale)"></i>output</span><span><i style="background:var(--smooth)"></i>smoothing</span></div>
+  <h3>What the slider sends</h3>
+  <svg id="mCurve" class="mgraph" aria-label="Output against input"></svg>
+  <h3>Smoothing: each new value glides</h3>
+  <svg id="mSmooth" class="mgraph" aria-label="Smoothing ramp over time"></svg>
+  <h3>Rules, in the order they apply</h3>
+  <div id="mPresets" class="cats"></div>
+  <div id="mStages"></div>
+  <h3>As a Max chain</h3>
+  <pre id="mChain"></pre>
+  <div class="row"><button class="primary" id="mAdd">Add to patch</button><button id="mCopy">Copy</button><span id="mMsg" class="muted" style="align-self:center"></span></div>
+</section>
 
 <p id="status" role="status" aria-live="polite"></p>
 

@@ -1,0 +1,18 @@
+# Later: desktop Field lab updates
+
+Logged 14 Dec 2026. Parked by Paddy: do these in the desktop Lab (`tools/lab/`) when he says go. The phone companion already has them.
+
+## 1. Devices in the Lab (about 20 min)
+- Add a device picker beside Add: Filter, Step sequencer, LFO, ADSR, Oscillator, Utility (`devices` in `library.mjs`).
+- Two ways in: as one device box (tap to unpack) or unpacked into its patch. Undo reverses either.
+- Faces for `scope~` (draws the wave it is fed: sine, saw, square, triangle, ramp, envelope; follows `selector~`) and `multislider` (step bars).
+- Port from `tools/companion/companion.js`: `ICON`, `waveD`, `waveInto`, `placeDevice`, `openDevice`.
+
+## 2. Math tab in the Lab (about 30 min)
+- Same as the companion's Math tab: one representative 0 to 100 slider with buffer, hold range, curve, output range, steps, cap and smoothing drawn on it in their colours, the bent transfer line and the smoothing ramp.
+- Builds the Max chain (`zmap`, `expr`, `scale`, `clip`, `pack`, `line~`) and adds it to the patch.
+- Move the shared maths (`mapX`, `zones`, `chain`) into `tools/lab/ranges.mjs` so the Lab, the companion and the checker use one copy; test it.
+
+## 3. Ranges on wires (about 30 min)
+- From any box or wire, trace the chain upstream and draw it as stacked, aligned number lines with a probe (mock shown in chat 14 Dec).
+- Hatched where a clip cuts off, crossing lines for flipped ranges, steps for whole-number boxes, the inlet's useful range as a green band.

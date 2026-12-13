@@ -13,7 +13,7 @@ const mods = inline(read('lab/library.mjs'), 'library.mjs') + inline(read('lab/r
 const page = read('companion/index.html')
   .replace('/*CSS*/', () => read('companion/companion.css'))
   .replace('/*MODULES*/', () => mods)
-  .replace('/*APP*/', () => read('companion/companion.js'));
+  .replace('/*APP*/', () => read('companion/companion.js') + '\n' + read('companion/math.js'));
 mkdirSync(new URL('../dist/', here), { recursive: true });
 writeFileSync(new URL('../dist/field-companion.html', here), page);
 console.log('dist/field-companion.html', (page.length / 1024).toFixed(1) + ' KB');

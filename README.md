@@ -70,4 +70,9 @@ A phone-sized sketchbook for the same patches, published as a private Claude art
 - Each node also shows its nearest Audulus idea.
 - **+** adds common boxes, any object, or a device: Filter, Step sequencer, LFO, ADSR, Oscillator (with a wave viewer) and Utility. A device goes in as one box (tap it to unpack) or straight in as its patch. Devices live in `library.mjs` (`devices`), so the desktop Lab and tests share them; each builds with no errors or warnings.
 - Source: `tools/companion/`. `npm run companion` builds `dist/field-companion.html` with the Lab's own `library.mjs`, `rules.mjs` and `patch.mjs` inlined, so exports match the desktop Lab exactly. Republish that file to update the artifact.
+- **Math tab:** one representative 0 to 100 slider. Buffer (grey hatch), hold range (amber), steps (green ticks), cap (red hatch) and output range (orange) are drawn on it; a graph shows the bent line of what it sends, and a second the smoothing ramp. Presets, then Add to patch builds the matching Max chain (`zmap`, `expr`, `scale`, `clip`, `pack`, `line~`). Source: `tools/companion/math.js`.
 - Patches are kept in the phone's browser only. Export to keep or move one.
+
+## Parked
+
+Desktop Lab updates waiting for a go: [docs/later.md](docs/later.md).
