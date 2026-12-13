@@ -1,0 +1,13 @@
+{
+  "name": "field",
+  "private": true,
+  "type": "module",
+  "description": "FIELD: Max for Live XY controller, plus the Field lab (local Max sandbox shared with Claude Code)",
+  "scripts": {
+    "lab": "node tools/lab-server.mjs",
+    "build": "node tools/gen-maxpat.mjs",
+    "build:bridge": "node tools/gen-maxpat.mjs --recipe 1 --out patches/generated/field-lab-bridge.maxpat",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "engines": { "node": ">=20" }
+}

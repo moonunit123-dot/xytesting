@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Field lab</title>
+<link rel="stylesheet" href="lab.css">
+</head>
+<body>
+<header>
+  <h1>Field lab</h1>
+  <span class="sub">Max, script and message, side by side</span>
+  <nav class="seg" aria-label="View">
+    <button id="tabPatch" class="on">Patch</button>
+    <button id="tabBook">Handbook</button>
+  </nav>
+  <div class="grow"></div>
+  <div class="links" aria-live="polite">
+    <span title="sessions/lab-state.json is shared with Claude Code"><span id="dotFile" class="dot"></span><span id="fileState">Connecting…</span></span>
+    <span title="OSC from Max on udp 7401"><span id="dotMax" class="dot"></span><span id="maxState">Max not heard</span></span>
+  </div>
+</header>
+
+<main>
+  <div class="stage">
+    <!-- Patch view -->
+    <div id="patchView">
+      <div class="bar">
+        <h2 id="title">Untitled</h2>
+        <div class="grow"></div>
+        <select id="recipes" aria-label="Recipe"></select>
+        <button id="load">Load</button>
+        <button id="blank" class="quiet">Clear</button>
+      </div>
+      <p class="desc" id="desc"></p>
+      <div class="bar" style="margin-top:12px">
+        <select id="addSelect" aria-label="Object to add"></select>
+        <button id="add">Add object</button>
+        <button id="idea" class="quiet">Add idea</button>
+        <div class="grow"></div>
+        <button id="build" class="commit" title="Writes patches/generated/&lt;title&gt;.maxpat">Build .maxpat</button>
+      </div>
+      <div class="viewport"><div class="canvas" id="canvas"><svg id="wires" width="1200" height="900"></svg><div id="nodes"></div></div></div>
+      <div class="hint" id="status">Drag a box to move it. Click an outlet (bottom tab), then an inlet (top tab), to cable. Delete removes the selection, Esc cancels.</div>
+      <div class="report" id="report"></div>
+
+      <section class="translate">
+        <div class="bar">
+          <nav class="seg" aria-label="Translation">
+            <button data-tr="msg" class="on">Messages</button>
+            <button data-tr="max">Max patch</button>
+            <button data-tr="js">Script (v8)</button>
+          </nav>
+          <div class="grow"></div>
+          <button id="copyTr" class="quiet">Copy</button>
+        </div>
+        <p class="muted small" id="trNote"></p>
+        <div id="trBody"></div>
+      </section>
+    </div>
+
+    <!-- Handbook view -->
+    <div id="bookView" hidden>
+      <div class="bar">
+        <input id="search" type="search" placeholder="Find an object, message or idea" style="flex:1;min-width:180px">
+        <select id="category" aria-label="Category"></select>
+      </div>
+      <p class="ranges">Common ranges: MIDI <code>0–127</code> · unipolar <code>0. → 1.</code> · bipolar <code>−1. → 1.</code> · pitch bend <code>0–16383</code> (centre 8192) · time in ms. A trailing dot (<code>1.</code>) makes Max treat a number as a float.</p>
+      <div id="cards" class="cards"></div>
+    </div>
+  </div>
+
+  <aside>
+    <section>
+      <div class="kind" id="kind"></div>
+      <h3 id="iname"></h3>
+      <p class="meaning" id="meaning"></p>
+      <div id="lanes"></div>
+      <div id="details"></div>
+    </section>
+
+    <section>
+      <div class="rule"></div>
+      <h2>Send to Max</h2>
+      <p class="muted small" style="margin:4px 0 0">Drag to send <code class="mono">/xy x y</code> to udp 7400. The orange dot is what Max sends back on <code class="mono">/xy/out</code>. Build the "XY from the Lab" recipe to get the matching patch.</p>
+      <div class="pad" id="pad"><div class="you" id="you"></div><div class="echo" id="echo" hidden></div></div>
+      <div class="readout"><span id="padOut">x — y —</span><span id="padBack"></span></div>
+      <label>Max says</label>
+      <div class="log" id="maxLog"><span class="muted">Nothing yet.</span></div>
+    </section>
+
+    <section>
+      <div class="rule"></div>
+      <h2>Notes with Claude</h2>
+      <p class="muted small" style="margin:4px 0 8px">Saved to <code class="mono">sessions/lab-state.json</code>. Claude reads them and answers here.</p>
+      <textarea id="draft" placeholder="A question, an idea, a decision…"></textarea>
+      <div class="bar" style="margin-top:6px">
+        <select id="noteKind" aria-label="Note kind"><option>Question</option><option>Idea</option><option>Decision</option><option>Snippet</option></select>
+        <button id="commitNote">Add note</button>
+        <div class="grow"></div>
+        <button id="backup" class="quiet">Backup</button>
+        <button id="import" class="quiet">Import</button>
+        <input type="file" id="file" accept=".json" hidden>
+      </div>
+      <div id="notes"></div>
+      <div id="collected"></div>
+    </section>
+  </aside>
+</main>
+<footer>Local only · served from 127.0.0.1 · reference, not runtime: check signatures in the installed Max help</footer>
+
+<dialog id="confirm"><h2 id="confirmTitle">Copy</h2><textarea id="slice" rows="10" style="margin-top:10px"></textarea><div class="bar" style="margin-top:10px;justify-content:flex-end"><button id="no" class="quiet">Cancel</button><button id="yes" class="commit">Copy</button></div></dialog>
+
+<script type="module" src="lab.mjs"></script>
+</body>
+</html>

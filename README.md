@@ -40,3 +40,19 @@ This repo is the FIELD workspace, built on the Max package template above.
 - `patches/superseded/`: first hand-built M0 prototype, kept as a throwaway. Do not build on it.
 
 Claude is the sole integrator. Clone with `git clone --recurse-submodules`.
+
+## Field lab: Max sandbox shared with Claude Code
+
+```
+npm run lab      # http://127.0.0.1:5177
+npm test
+npm run build    # Lab state -> patches/generated/<title>.maxpat
+```
+
+- **Patch:** Max-style boxes on paper. Click an outlet then an inlet to cable. Select a box or cable to see it three ways: the **Max** box, the **Script** (v8) equivalent and the **Message** it sends.
+- **Translation panel:** the whole patch as a message trace, as `.maxpat` JSON and as v8 patcher-scripting code.
+- **Build .maxpat:** writes and checks a real patch (missing boxes, bad ports, signal into a message inlet).
+- **Send to Max:** the pad sends `/xy x y` over OSC to udp 7400. Build the "XY from the Lab" recipe, open it in Max (add `src/max` to the search path), and the echo comes back on 7401.
+- **Notes with Claude:** stored in `sessions/lab-state.json`. Claude reads and edits that file, and the open Lab updates live.
+
+The first Lab (`../index.html`, dark, browser storage only) is kept as the original handoff.

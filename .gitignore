@@ -22,3 +22,8 @@ compile-commands.json
 
 # FIELD: the template ignores "tests"; we keep ours
 !/tests/
+
+# Field lab: local workspace state and logs stay out of git
+/sessions/*
+!/sessions/.gitkeep
+node_modules/
