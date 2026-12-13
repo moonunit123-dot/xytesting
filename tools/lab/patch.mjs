@@ -3,7 +3,7 @@
 //   checkPatch(state)    structural check: ids, endpoints, port ranges, domains
 //   toV8Builder(state)   the same patch as v8 patcher-scripting code
 //   messageTrace(state)  each cable written as the message it carries
-import { entryOf, lib } from './library.mjs';
+import { entryOf, lib, inletKind } from './library.mjs';
 
 const UI = new Set(['number', 'flonum', 'message', 'button', 'toggle', 'slider', 'comment', 'live.dial', 'v8ui']);
 export const nid = (n) => 'N' + String(n.id).padStart(3, '0');
@@ -117,12 +117,13 @@ export function messageTrace(state) {
     const a = byId.get(e.a), b = byId.get(e.b), ea = entryOf(a), eb = entryOf(b);
     const out = ea.outputs[e.o], inp = eb.inputs[e.i];
     const signal = out?.domain === 'signal';
-    const hot = signal ? 'signal: always flowing' : e.i === 0 ? 'hot: fires' : 'cold: stores';
+    const kind = inp ? inletKind(inp, e.i) : 'hot';
+    const hot = signal ? 'signal: always flowing' : kind === 'hot' ? 'hot: makes it send' : 'cold: stored until the hot inlet';
     const perOutlet = ea.msg.out.split(' and ');   // "1000. and 0.5" = one message per outlet
     return {
       from: `${nid(a)} ${a.name}`, outlet: e.o + 1, outLabel: out?.label || '?',
       message: signal ? 'signal~' : perOutlet[Math.min(e.o, perOutlet.length - 1)],
-      to: `${nid(b)} ${b.name}`, inlet: e.i + 1, inLabel: inp?.label || '?', hot,
+      to: `${nid(b)} ${b.name}`, inlet: e.i + 1, inLabel: inp?.label || '?', hot, kind: signal ? 'signal' : kind,
       domain: out?.domain || 'message',
     };
   });

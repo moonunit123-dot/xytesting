@@ -50,9 +50,11 @@ npm run build    # Lab state -> patches/generated/<title>.maxpat
 ```
 
 - **Patch:** Max-style boxes on paper. Click an outlet then an inlet to cable. Select a box or cable to see it three ways: the **Max** box, the **Script** (v8) equivalent and the **Message** it sends.
+- **Reading the canvas:** solid inlet tab = hot (makes the box send), outlined = cold (only stores), striped = signal. Striped cables carry audio. Nothing selected shows a Start here guide and this key.
+- **Editing:** ⌘Z / ⇧⌘Z undo and redo (including Claude's edits), zoom − + and Fit under the canvas. New boxes land where you're looking. Retyping a box's text (e.g. `pak` to `unpack f f f`) changes the object, and its ports follow its arguments.
 - **Translation panel:** the whole patch as a message trace, as `.maxpat` JSON and as v8 patcher-scripting code.
 - **Build .maxpat:** writes and checks a real patch (missing boxes, bad ports, signal into a message inlet).
-- **Send to Max:** the pad sends `/xy x y` over OSC to udp 7400. Build the "XY from the Lab" recipe, open it in Max (add `src/max` to the search path), and the echo comes back on 7401.
+- **Max link (folded away, for later):** the pad sends `/xy x y` over OSC to udp 7400. Build the "XY from the Lab" recipe, open it in Max (add `src/max` to the search path), and the echo comes back on 7401.
 - **Notes with Claude:** stored in `sessions/lab-state.json`. Claude reads and edits that file, and the open Lab updates live.
 
 The first Lab (`../index.html`, dark, browser storage only) is kept as the original handoff.

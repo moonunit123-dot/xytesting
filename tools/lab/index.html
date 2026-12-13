@@ -16,8 +16,8 @@
   </nav>
   <div class="grow"></div>
   <div class="links" aria-live="polite">
-    <span title="sessions/lab-state.json is shared with Claude Code"><span id="dotFile" class="dot"></span><span id="fileState">Connecting…</span></span>
-    <span title="OSC from Max on udp 7401"><span id="dotMax" class="dot"></span><span id="maxState">Max not heard</span></span>
+    <span title="The patch saves to sessions/lab-state.json, which Claude Code can read and edit"><span id="dotFile" class="dot"></span><span id="fileState">Connecting…</span></span>
+    <span title="OSC from Max on udp 7401"><span id="dotMax" class="dot"></span><span id="maxState">Max not connected</span></span>
   </div>
 </header>
 
@@ -34,14 +34,24 @@
       </div>
       <p class="desc" id="desc"></p>
       <div class="bar" style="margin-top:12px">
-        <select id="addSelect" aria-label="Object to add"></select>
-        <button id="add">Add object</button>
+        <select id="addSelect" aria-label="Object to add" style="min-width:240px"></select>
+        <button id="add">Add</button>
         <button id="idea" class="quiet">Add idea</button>
         <div class="grow"></div>
         <button id="build" class="commit" title="Writes patches/generated/&lt;title&gt;.maxpat">Build .maxpat</button>
       </div>
-      <div class="viewport"><div class="canvas" id="canvas"><svg id="wires" width="1200" height="900"></svg><div id="nodes"></div></div></div>
-      <div class="hint" id="status">Drag a box to move it. Click an outlet (bottom tab), then an inlet (top tab), to cable. Delete removes the selection, Esc cancels.</div>
+      <div class="viewport" id="viewport"><div class="sizer" id="sizer"><div class="canvas" id="canvas"><svg id="wires" width="1200" height="900"></svg><div id="nodes"></div></div></div></div>
+      <div class="bar canvasbar">
+        <div class="hint" id="status" role="status">Click a box or cable to read it. Drag boxes to move them.</div>
+        <div class="grow"></div>
+        <button id="undo" class="quiet" title="Undo (⌘Z)">Undo</button>
+        <button id="redo" class="quiet" title="Redo (⇧⌘Z)">Redo</button>
+        <span class="sep"></span>
+        <button id="zoomOut" class="quiet" aria-label="Zoom out">−</button>
+        <span id="zoomPct" class="mono small">100%</span>
+        <button id="zoomIn" class="quiet" aria-label="Zoom in">+</button>
+        <button id="zoomFit" class="quiet">Fit</button>
+      </div>
       <div class="report" id="report"></div>
 
       <section class="translate">
@@ -81,12 +91,14 @@
 
     <section>
       <div class="rule"></div>
-      <h2>Send to Max</h2>
-      <p class="muted small" style="margin:4px 0 0">Drag to send <code class="mono">/xy x y</code> to udp 7400. The orange dot is what Max sends back on <code class="mono">/xy/out</code>. Build the "XY from the Lab" recipe to get the matching patch.</p>
-      <div class="pad" id="pad"><div class="you" id="you"></div><div class="echo" id="echo" hidden></div></div>
-      <div class="readout"><span id="padOut">x — y —</span><span id="padBack"></span></div>
-      <label>Max says</label>
-      <div class="log" id="maxLog"><span class="muted">Nothing yet.</span></div>
+      <details class="maxlink">
+        <summary><h2>Max link</h2><span class="muted small">optional, for later</span></summary>
+        <p class="muted small" style="margin:8px 0 0">Drag to send <code class="mono">/xy x y</code> to Max on udp 7400. The orange dot is what Max sends back on <code class="mono">/xy/out</code>. The "XY from the Lab" recipe is the matching patch.</p>
+        <div class="pad" id="pad"><div class="you" id="you"></div><div class="echo" id="echo" hidden></div></div>
+        <div class="readout"><span id="padOut">x — y —</span><span id="padBack"></span></div>
+        <label>Max says</label>
+        <div class="log" id="maxLog"><span class="muted">Nothing yet.</span></div>
+      </details>
     </section>
 
     <section>

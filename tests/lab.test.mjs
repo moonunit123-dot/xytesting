@@ -67,3 +67,24 @@ test('v8 xy adapter clamps and orders right to left', () => {
   ctx.xy(1.5, -2); ctx.xy(NaN, 0.5);
   assert.deepEqual(out, [[1, 0], [0, 1]]);
 });
+
+test('ports follow the object text', async () => {
+  const { entryOf, refFromText, inletKind } = await import('../tools/lab/library.mjs');
+  const n = (ref, syntax) => entryOf({ ref, syntax });
+  assert.equal(n('unpack', 'unpack f f f').outputs.length, 3);
+  assert.equal(n('pack', 'pack 0 0 0 0').inputs.length, 4);
+  assert.equal(n('trigger', 't b b f').outputs.length, 3);
+  assert.equal(n('trigger', 't b f').outputs[1].label, 'float (first)');
+  assert.equal(n('route', 'route /xy').outputs.length, 2);
+  assert.equal(n('select', 'sel 1 2 3').outputs.length, 4);
+  assert.equal(n('select', 'sel 5').inputs.length, 2);
+  assert.equal(n('gate', 'gate 3').outputs.length, 3);
+  assert.equal(n('expr', 'expr $f1 * $f2 + $i3').inputs.length, 3);
+  assert.equal(refFromText('t b f'), 'trigger');
+  assert.equal(refFromText('metro 100'), 'metro');
+  assert.equal(refFromText('nonsense'), undefined);
+  const pak = n('pak', 'pak 0. 0.');
+  assert.deepEqual(pak.inputs.map(inletKind), ['hot', 'hot']);
+  assert.deepEqual(n('pack', 'pack 0 0').inputs.map(inletKind), ['hot', 'cold']);
+  assert.equal(inletKind({ label: 'audio', domain: 'signal' }, 0), 'signal');
+});

@@ -38,7 +38,7 @@ E({ id: 'toggle', name: 'Toggle', key: 'T', cat: 'Boxes', maxclass: 'toggle', sy
   meaning: 'Switches between 0 and 1.', args: 'Inspector: non-zero value.',
   inputs: [p('value / bang')], outputs: [p('integer')],
   msg: { in: 'bang', out: '1' },
-  js: 'state = state ? 0 : 1; outlet(0, state);',
+  js: 'state = state ? 0 : 1;\noutlet(0, state);',
   related: ['metro', 'gate'] });
 E({ id: 'slider', name: 'Slider', key: 'S', cat: 'Boxes', maxclass: 'slider', syntax: 'slider',
   meaning: 'Drag to send a number, 0 to 127 by default.', args: 'Inspector: size, minimum, float output.',
@@ -79,19 +79,19 @@ E({ id: 'pack', name: 'Pack list', key: 'N', cat: 'Lists', maxclass: 'newobj', s
   meaning: 'Left inlet sends the whole list. Right inlet only stores.', args: 'Start value and type per inlet. A decimal point makes it a float.',
   inputs: [p('target (hot)'), p('time (cold)')], outputs: [p('list')],
   msg: { in: '500.', out: '500. 50' },
-  js: 'function msg_float(v) { if (inlet === 0) { a = v; outlet(0, [a, b]); } else b = v; }',
+  js: 'function msg_float(v) {\n  if (inlet === 0) {  // hot\n    a = v;\n    outlet(0, [a, b]);\n  } else {\n    b = v;  // cold: store only\n  }\n}',
   related: ['pak', 'unpack', 'line~'] });
 E({ id: 'pak', name: 'Pack on any change', key: 'N', cat: 'Lists', maxclass: 'newobj', syntax: 'pak 0. 0.',
   meaning: 'Any inlet sends the whole list.', args: 'Start value and type per inlet.',
   inputs: [p('X (hot)'), p('Y (hot)')], outputs: [p('list')],
   msg: { in: '0.5 (right)', out: '0. 0.5' },
-  js: 'function msg_float(v) { vals[inlet] = v; outlet(0, vals); }',
+  js: 'function msg_float(v) {\n  vals[inlet] = v;  // all hot\n  outlet(0, vals);\n}',
   related: ['pack', 'unpack', 'v8'] });
 E({ id: 'unpack', name: 'Split list', key: 'N', cat: 'Lists', maxclass: 'newobj', syntax: 'unpack f f',
   meaning: 'Splits a list into one outlet per item, right to left.', args: 'One type per item: f float, i int, s symbol.',
   inputs: [p('list')], outputs: [p('first'), p('second')],
   msg: { in: '0.35 0.8', out: '0.8 then 0.35' },
-  js: 'function list(a, b) { outlet(1, b); outlet(0, a); }  // right first, like Max',
+  js: 'function list(a, b) {\n  outlet(1, b);   // right first,\n  outlet(0, a);   // like Max\n}',
   related: ['pack', 'pak'] });
 
 // --- Numbers ---------------------------------------------------------------
@@ -131,25 +131,25 @@ E({ id: 'trigger', name: 'Order messages', key: 'N', cat: 'Logic', maxclass: 'ne
   meaning: 'Sends to its outlets right to left, so order is explicit.', args: 'Outlet types: b bang, f float, i int, l list.',
   inputs: [p('anything')], outputs: [p('bang (second)'), p('float (first)')],
   msg: { in: '0.75', out: '0.75 then bang' },
-  js: 'outlet(1, v); outlet(0, "bang");  // JS order is the order you write',
+  js: '// JS runs in the order you write it\noutlet(1, v);\noutlet(0, "bang");',
   related: ['pack', 'float'] });
 E({ id: 'select', name: 'Match values', key: 'N', cat: 'Logic', maxclass: 'newobj', syntax: 'sel 0 1',
   meaning: 'Bangs the outlet that matches. No match goes out the right.', args: 'Values to match.',
   inputs: [p('value'), p('match')], outputs: [p('bang 0'), p('bang 1'), p('unmatched')],
   msg: { in: '1', out: 'bang (outlet 2)' },
-  js: 'const i = [0, 1].indexOf(v); i < 0 ? outlet(2, v) : outlet(i, "bang");',
+  js: 'const i = [0, 1].indexOf(v);\nif (i < 0) outlet(2, v);      // no match\nelse outlet(i, "bang");',
   related: ['toggle', 'button'] });
 E({ id: 'gate', name: 'Route or block', key: 'N', cat: 'Logic', maxclass: 'newobj', syntax: 'gate 1',
   meaning: 'Left picks the outlet (0 closes it). Right is the data.', args: 'Number of outlets.',
   inputs: [p('open / close'), p('data')], outputs: [p('message')],
   msg: { in: '1, then 0.5', out: '0.5' },
-  js: 'if (inlet === 1 && open) outlet(open - 1, v);',
+  js: '// open = 0 (closed) or outlet number\nif (inlet === 1 && open) outlet(open - 1, v);',
   related: ['toggle'] });
 E({ id: 'metro', name: 'Repeating bang', key: 'N', cat: 'Logic', maxclass: 'newobj', syntax: 'metro 250',
   meaning: 'Bangs on a steady interval while on.', args: 'Interval in ms.',
   inputs: [p('on / off'), p('interval')], outputs: [p('bang')],
   msg: { in: '1', out: 'bang every 250 ms' },
-  js: 'const t = new Task(() => outlet(0, "bang")); t.interval = 250; t.repeat();',
+  js: 'const t = new Task(() => outlet(0, "bang"));\nt.interval = 250;   // ms\nt.repeat();',
   related: ['toggle', 'random'] });
 E({ id: 'random', name: 'Random integer', key: 'N', cat: 'Logic', maxclass: 'newobj', syntax: 'random 12',
   meaning: 'A bang gives a whole number from 0 up to, not including, the limit.', args: 'Upper limit.',
@@ -169,7 +169,7 @@ E({ id: 'line~', name: 'Signal ramp', key: 'N', cat: 'Smoothing', maxclass: 'new
   meaning: 'Glides a signal smoothly to a target, sample by sample.', args: 'Optional start value.',
   inputs: [p('target / list'), p('time')], outputs: [p('ramp', 'signal'), p('done')],
   msg: { in: '1000. 50', out: 'signal (ramp over 50 ms)' },
-  js: '// stays in MSP: v8 sends the list, line~ does the audio-rate ramp\noutlet(0, [target, 50]);',
+  js: '// stays in MSP. v8 sends the list,\n// line~ does the audio-rate ramp\noutlet(0, [target, 50]);',
   related: ['pack', 'lores~', '*~'] });
 
 // --- Signal ----------------------------------------------------------------
@@ -221,7 +221,7 @@ E({ id: 'live.remote~', name: 'Drive a Live parameter', key: 'N', cat: 'Ableton'
   meaning: 'Takes over a mapped parameter. Can override its automation.', args: 'Send it an id. Check normalised mode in installed help.',
   inputs: [p('control', 'mixed'), p('id')], outputs: [],
   msg: { in: 'id 42, then 0.5', out: '-' },
-  js: 'outlet(1, "id", paramId);  // v8 finds the id via LiveAPI, the box drives it',
+  js: '// v8 finds the id with LiveAPI,\n// the box does the driving\noutlet(1, "id", paramId);',
   related: ['line~', 'v8'] });
 
 // --- Debug -----------------------------------------------------------------
@@ -247,7 +247,7 @@ E({ id: 'route', name: 'Route by first word', key: 'N', cat: 'Logic', maxclass: 
   meaning: 'Sends a message out the outlet matching its first word, minus that word.', args: 'Words to match.',
   inputs: [p('anything'), p('words')], outputs: [p('match 1'), p('match 2'), p('unmatched')],
   msg: { in: '/xy 0.5 0.25', out: '0.5 0.25 (outlet 1)' },
-  js: 'function anything() { if (messagename === "/xy") outlet(0, arrayfromargs(arguments)); }',
+  js: 'function anything() {\n  if (messagename === "/xy")\n    outlet(0, arrayfromargs(arguments));\n}',
   related: ['udpreceive', 'select'] });
 E({ id: 'prepend', name: 'Add a first word', key: 'N', cat: 'Lists', maxclass: 'newobj', syntax: 'prepend xy',
   meaning: 'Puts a word in front of every message.', args: 'The word.',
@@ -261,13 +261,13 @@ E({ id: 'v8', name: 'JavaScript', key: 'N', cat: 'Scripts', maxclass: 'newobj', 
   meaning: 'Runs a JavaScript file. Message names call functions of the same name.', args: 'Script file. The script declares inlets and outlets.',
   inputs: [p('message')], outputs: [p('message'), p('message')],
   msg: { in: 'xy 0.5 0.25', out: '0.5 and 0.25' },
-  js: 'inlets = 1; outlets = 2;\nfunction xy(x, y) { outlet(1, y); outlet(0, x); }',
+  js: 'inlets = 1;\noutlets = 2;\nfunction xy(x, y) {\n  outlet(1, y);\n  outlet(0, x);\n}',
   related: ['pak', 'v8ui', 'prepend'] });
 E({ id: 'v8ui', name: 'JavaScript UI', key: 'N', cat: 'Scripts', maxclass: 'v8ui', syntax: 'v8ui field_ui.js',
   meaning: 'Draws a custom control with mgraphics and gets mouse events.', args: 'Script file.',
   inputs: [p('message')], outputs: [p('message')],
   msg: { in: 'set 0.5 0.5', out: 'xy 0.5 0.5' },
-  js: 'function ondrag(x, y) { outlet(0, "xy", x / box.rect[2], 1 - y / box.rect[3]); }',
+  js: 'function ondrag(x, y) {\n  const w = box.rect[2], h = box.rect[3];\n  outlet(0, "xy", x / w, 1 - y / h);\n}',
   related: ['v8'] });
 E({ id: 'gen~', name: 'Custom DSP', key: 'N', cat: 'Scripts', maxclass: 'newobj', syntax: 'gen~',
   meaning: 'Compiled audio processing written in GenExpr or a gen patch.', args: 'Ports come from the gen patch.',
@@ -278,16 +278,38 @@ E({ id: 'gen~', name: 'Custom DSP', key: 'N', cat: 'Scripts', maxclass: 'newobj'
 
 export const lib = Object.fromEntries(entries.map((e) => [e.id, e]));
 
+// Objects whose ports depend on their arguments, e.g. [unpack f f f] has three outlets.
+const words = (t) => String(t || '').trim().split(/\s+/).slice(1);
+const TYPE = { b: 'bang', f: 'float', i: 'int', l: 'list', s: 'symbol', a: 'anything' };
+const vary = {
+  pack: (a) => ({ inputs: (a.length ? a : ['0', '0']).map((v, i) => p(i ? 'item (cold)' : 'item (hot)')) }),
+  pak: (a) => ({ inputs: (a.length ? a : ['0', '0']).map((v, i) => p('item (hot)')) }),
+  unpack: (a) => ({ outputs: (a.length ? a : ['0', '0']).map(() => p('item')) }),
+  trigger: (a) => ({ outputs: (a.length ? a : ['b', 'b']).map((v, i, all) => p(`${TYPE[v] || v} (${ordinal(all.length - i)})`)) }),
+  select: (a) => ({ inputs: a.length > 1 ? [p('value')] : [p('value'), p('match')], outputs: [...(a.length ? a : ['0']).map((v) => p(`bang on ${v}`)), p('no match')] }),
+  route: (a) => ({ outputs: [...(a.length ? a : ['0']).map((v) => p(`${v}`)), p('no match')] }),
+  gate: (a) => ({ outputs: Array.from({ length: Math.max(1, +a[0] || 1) }, (_, i) => p(`out ${i + 1}`)) }),
+  expr: (a) => { const m = [...a.join(' ').matchAll(/\$[fis](\d+)/g)].map((x) => +x[1]); const n = Math.max(1, ...m); return { inputs: Array.from({ length: n }, (_, i) => p(`$${i + 1}${i ? ' (cold)' : ' (hot)'}`)) }; },
+};
+const ordinal = (n) => ['', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth'][n] || n + 'th';
+
+// First word typed in a box -> library entry ("t" -> trigger, "sel" -> select).
+export const alias = Object.fromEntries(entries.filter((e) => e.maxclass === 'newobj').map((e) => [e.syntax.split(/\s+/)[0], e.id]));
+Object.assign(alias, { trigger: 'trigger', select: 'select', t: 'trigger', sel: 'select' });
+// Hot inlets make a box send; cold ones only store. Signal inlets just flow.
+export const inletKind = (port, i) => port.domain === 'signal' ? 'signal' : /\(hot\)/.test(port.label) ? 'hot' : /\(cold\)/.test(port.label) || i > 0 ? 'cold' : 'hot';
+export const refFromText = (text) => alias[String(text).trim().split(/\s+/)[0]];
+
 // Concept nodes: user ideas with no Max object yet.
 export const idea = (n) => ({ id: 'idea', name: 'Idea', key: '?', cat: 'Idea', maxclass: 'comment', syntax: n.syntax,
   meaning: n.desc || 'Your idea. No Max object chosen yet.', args: '-', inputs: [p('idea', 'concept')], outputs: [p('idea', 'concept')],
   msg: { in: '-', out: '-' }, js: '// to decide', related: [] });
-export const entryOf = (n) => lib[n.ref] || idea(n);
+export const entryOf = (n) => { const e = lib[n.ref]; if (!e) return idea(n); return vary[e.id] ? { ...e, ...vary[e.id](words(n.syntax)) } : e; };
 
 // Recipes: [ref, x, y, name?, syntax?] and links [from, outlet, to, inlet] (zero-based).
 export const recipes = [
   { name: 'LP-01 stereo low-pass', desc: 'Two dials with their own ramps, two stock filters and a stereo trim. Set ranges in the dial Inspector. The trim is not a limiter.',
-    items: [['live.dial', 30, 25, 'Frequency dial'], ['live.dial', 250, 25, 'Resonance dial'], ['pack', 30, 145, 'Frequency target', 'pack 1000. 50'], ['pack', 250, 145, 'Resonance target', 'pack 0.2 50'], ['line~', 30, 265, 'Frequency glide', 'line~ 1000.'], ['line~', 250, 265, 'Resonance glide', 'line~ 0.2'], ['plugin~', 470, 145], ['lores~', 470, 390, 'Left filter'], ['lores~', 690, 390, 'Right filter'], ['*~', 470, 510, 'Left trim'], ['*~', 690, 510, 'Right trim'], ['plugout~', 580, 630]],
+    items: [['live.dial', 30, 20, 'Frequency dial'], ['live.dial', 220, 20, 'Resonance dial'], ['pack', 30, 105, 'Frequency target', 'pack 1000. 50'], ['pack', 220, 105, 'Resonance target', 'pack 0.2 50'], ['line~', 30, 190, 'Frequency glide', 'line~ 1000.'], ['line~', 220, 190, 'Resonance glide', 'line~ 0.2'], ['plugin~', 430, 105, 'Audio in from Live'], ['lores~', 150, 300, 'Left filter'], ['lores~', 430, 300, 'Right filter'], ['*~', 150, 390, 'Left trim', '*~ 0.5'], ['*~', 430, 390, 'Right trim', '*~ 0.5'], ['plugout~', 290, 480, 'Audio out to Live']],
     links: [[0, 0, 2, 0], [1, 0, 3, 0], [2, 0, 4, 0], [3, 0, 5, 0], [4, 0, 7, 1], [4, 0, 8, 1], [5, 0, 7, 2], [5, 0, 8, 2], [6, 0, 7, 0], [6, 1, 8, 0], [7, 0, 9, 0], [8, 0, 10, 0], [9, 0, 11, 0], [10, 0, 11, 1]] },
   { name: 'XY from the Lab', desc: 'OSC from the Lab pad arrives on port 7400, goes through the v8 adapter and is echoed back on 7401. Put src/max on the Max search path for xy_spike.js.',
     items: [['udpreceive', 30, 25], ['route', 30, 125, 'Pick /xy', 'route /xy'], ['prepend', 30, 225, 'Name it xy', 'prepend xy'], ['v8', 30, 325, 'XY adapter', 'v8 xy_spike.js'], ['flonum', 30, 445, 'X'], ['flonum', 250, 445, 'Y'], ['pak', 30, 555, 'Pair'], ['prepend', 30, 655, 'Address', 'prepend /xy/out'], ['udpsend', 30, 755], ['print', 290, 225, 'Console', 'print LAB']],
