@@ -1,13 +1,12 @@
 // FIELD LAB browser app. State lives in sessions/lab-state.json via the local server,
 // so Claude Code can read and edit the same patch; the page reloads when the file changes on disk.
-import { entries, lib, recipes, recipeState, entryOf, validState, refFromText, inletKind } from './library.mjs';
-import { toMaxpat, toV8Builder, messageTrace, nid } from './patch.mjs';
+import { entries, lib, recipes, recipeState, entryOf, validState, refFromText, inletKind, UI_SIZE } from './library.mjs';
+import { toMaxpat, toV8Builder, messageTrace, checkPatch, nid } from './patch.mjs';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, text) => { const a = document.createElement(tag); if (cls) a.className = cls; if (text !== undefined) a.textContent = text; return a; };
 const btn = (text, fn, cls) => { const b = el('button', cls, text); b.onclick = fn; return b; };
 const NS = 'http://www.w3.org/2000/svg';
-const UI = new Set(['number', 'flonum', 'message', 'button', 'toggle', 'slider', 'live.dial', 'v8ui']);
 const CW = 1200, CH = 900;   // canvas size in patch pixels
 
 let state = { nodes: [], edges: [], notes: [], collection: [], next: 1, title: 'Untitled', desc: '' };
@@ -20,7 +19,43 @@ let zoom = +(localStorage.getItem('field-lab-zoom') || 1);
 const label = (n) => (n.ref === 'idea' ? n.name : n.syntax || entryOf(n).maxclass);
 const measure = document.createElement('canvas').getContext('2d');
 measure.font = '12px ' + getComputedStyle(document.documentElement).getPropertyValue('--mono');
-const W = (n) => Math.max(60, Math.ceil(20 + measure.measureText(label(n)).width));
+const cls = (n) => (n.ref === 'idea' ? 'idea' : entryOf(n).maxclass);
+const W = (n) => UI_SIZE[cls(n)]?.[0] ?? Math.max(cls(n) === 'comment' ? 40 : 60, Math.ceil(20 + measure.measureText(label(n)).width));
+const H = (n) => UI_SIZE[cls(n)]?.[1] ?? 22;
+
+// ---------- faces: UI objects drawn the way Max shows them ----------
+// Sample values come from the library's message example, so each face shows something typical.
+const svgEl = (w, h, inner) => { const s = document.createElementNS(NS, 'svg'); s.setAttribute('width', w); s.setAttribute('height', h); s.setAttribute('viewBox', `0 0 ${w} ${h}`); s.innerHTML = inner; return s; };
+const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+function face(c, text, name, sample) {
+  const f = el('div', 'face face-' + c.replace('.', '-'));
+  const [w, h] = UI_SIZE[c] || [0, 0];
+  const INK = '#1C1B19', MID = '#8C877D';
+  if (c === 'toggle') f.append(svgEl(w, h, `<path d="M6 6L18 18M18 6L6 18" stroke="${MID}" stroke-width="1.5"/>`));
+  else if (c === 'button') f.append(svgEl(w, h, `<circle cx="12" cy="12" r="7.5" fill="none" stroke="${INK}" stroke-width="1.5"/>`));
+  else if (c === 'slider') f.append(svgEl(w, h, `<rect x="7" y="4" width="6" height="${h - 8}" fill="none" stroke="${MID}"/><rect x="7" y="${h * 0.5}" width="6" height="${h * 0.5 - 4}" fill="${INK}"/><rect x="2" y="${h * 0.5 - 2}" width="16" height="4" fill="${INK}"/>`));
+  else if (c === 'number' || c === 'flonum') { f.append(el('span', 'tri', '▸'), el('span', '', sample || (c === 'flonum' ? '0.' : '0'))); }
+  else if (c === 'live.dial') {
+    const r = 12, cx = 22, cy = 25, a0 = 0.75 * Math.PI, a1 = 2.25 * Math.PI, v = a0 + (a1 - a0) * 0.4;
+    const pt = (a) => `${(cx + r * Math.cos(a)).toFixed(1)} ${(cy + r * Math.sin(a)).toFixed(1)}`;
+    f.append(svgEl(w, h, `<text x="22" y="8" text-anchor="middle" font-size="7.5" fill="${INK}" font-family="sans-serif">${esc((name || 'dial').slice(0, 10))}</text>`
+      + `<path d="M${pt(a0)} A${r} ${r} 0 1 1 ${pt(a1)}" fill="none" stroke="#D9D4C9" stroke-width="3"/>`
+      + `<path d="M${pt(a0)} A${r} ${r} 0 0 1 ${pt(v)}" fill="none" stroke="${INK}" stroke-width="3"/>`
+      + `<line x1="${cx}" y1="${cy}" x2="${pt(v).split(' ')[0]}" y2="${pt(v).split(' ')[1]}" stroke="${INK}" stroke-width="1.5"/>`
+      + `<text x="22" y="46" text-anchor="middle" font-size="7.5" fill="${INK}" font-family="monospace">${esc(sample || '0.')}</text>`));
+  }
+  else if (c === 'v8ui') f.append(svgEl(w, h, `<rect x="6" y="6" width="${w - 12}" height="${h - 12}" fill="none" stroke="${MID}" stroke-dasharray="3 3"/><text x="${w / 2}" y="${h / 2 + 3}" text-anchor="middle" font-size="9" fill="${MID}" font-family="monospace">v8ui</text>`));
+  else f.textContent = text;
+  return f;
+}
+const sampleOf = (e) => String(e.msg.out).split(' and ')[0].split(' ')[0];
+// A small standalone face for the inspector and handbook (no ports).
+function faceFor(e, text, name) {
+  const c = e.maxclass, b = el('span', 'maxbox ' + (UI_SIZE[c] ? 'uibox' : c === 'message' ? 'msgbox' : c === 'comment' ? 'cmtbox' : ''));
+  if (UI_SIZE[c]) { b.style.width = UI_SIZE[c][0] + 'px'; b.style.height = UI_SIZE[c][1] + 'px'; }
+  b.append(face(c, text, name, sampleOf(e)));
+  return b;
+}
 const portX = (n, j, count) => n.x + (count <= 1 ? 0 : (j * (W(n) - 10)) / (count - 1));
 const node = (id) => state.nodes.find((n) => n.id === id);
 
@@ -43,7 +78,7 @@ function undo(stack, other, word) {
 
 // ---------- sync with the server ----------
 let saveTimer;
-function save() { remember(); push(); }
+function save() { remember(); push(); if ($('check')) renderCheck(); }
 function push() { clearTimeout(saveTimer); setFile('Saving…'); saveTimer = setTimeout(put, 250); }
 async function put() {
   try {
@@ -164,8 +199,10 @@ function renderCanvas() {
     const a = el('div', 'node' + (sel?.type === 'node' && sel.id === n.id ? ' sel' : '') + (n.on === false ? ' off' : ''));
     a.style.left = n.x + 'px'; a.style.top = n.y + 'px';
     a.append(el('div', 'name', n.name));
-    const box = el('div', 'box' + (n.ref === 'idea' ? ' idea' : UI.has(e.maxclass) ? ' ui' : ''), label(n));
-    box.style.width = w + 'px';
+    const c = cls(n), box = el('div', 'box ' + (c === 'idea' ? 'idea' : UI_SIZE[c] ? 'uibox' : c === 'message' ? 'msgbox' : c === 'comment' ? 'cmtbox' : 'obj'));
+    box.style.width = w + 'px'; box.style.height = H(n) + 'px';
+    box.append(face(c, label(n), n.name, sampleOf(e)));
+    box.title = `${n.name} · ${e.name}`;
     for (const [side, ps] of [['in', e.inputs], ['out', e.outputs]]) ps.forEach((pp, j) => {
       const kind = side === 'in' ? inletKind(pp, j) : pp.domain === 'signal' ? 'signal' : 'out';
       const b = el('button', `port ${side} ${kind}` + (side === 'out' && armed?.a === n.id && armed.o === j ? ' armed' : ''));
@@ -213,7 +250,7 @@ function drawWires() {
   state.edges.forEach((e, k) => {
     const a = node(e.a), b = node(e.b); if (!a || !b) return;
     const ea = entryOf(a), eb = entryOf(b), out = ea.outputs[e.o]; if (!out || !eb.inputs[e.i]) return;
-    const d = curve(portX(a, e.o, ea.outputs.length) + 5, a.y + 38, portX(b, e.i, eb.inputs.length) + 5, b.y + 16);
+    const d = curve(portX(a, e.o, ea.outputs.length) + 5, a.y + 16 + H(a), portX(b, e.i, eb.inputs.length) + 5, b.y + 16);
     const on = e.on !== false && a.on !== false && b.on !== false, chosen = sel?.type === 'edge' && sel.k === k;
     const col = chosen ? '#C8401A' : on ? '#1C1B19' : '#8C877D';
     if (out.domain === 'signal') { path(d, col, 3.5, on ? null : '3 4'); if (on) path(d, '#FBFAF6', 1.2, '4 3'); }
@@ -223,7 +260,7 @@ function drawWires() {
   });
   if (armed && pointer) {
     const a = node(armed.a), ea = entryOf(a);
-    path(curve(portX(a, armed.o, ea.outputs.length) + 5, a.y + 38, pointer[0], pointer[1]), '#C8401A', 1.5, '4 3').style.pointerEvents = 'none';
+    path(curve(portX(a, armed.o, ea.outputs.length) + 5, a.y + 16 + H(a), pointer[0], pointer[1]), '#C8401A', 1.5, '4 3').style.pointerEvents = 'none';
   }
 }
 
@@ -255,7 +292,7 @@ function renderInspector() {
   $('meaning').textContent = e.meaning;
 
   lanes.append(
-    lane('Max', el('span', 'maxbox', n?.ref === 'idea' ? n.name : text), portsBlock(e)),
+    lane('Max', n?.ref === 'idea' ? el('span', 'maxbox', n.name) : faceFor(e, text, n?.name || e.name), UI_SIZE[e.maxclass] ? el('div', 'small muted facecap', `[${e.maxclass}] UI object`) : '', portsBlock(e)),
     lane('Script', el('pre', '', e.js)),
     lane('Message', flow(e.msg.in, n?.ref === 'idea' ? '' : text.split(' ')[0], e.msg.out)),
   );
@@ -309,7 +346,7 @@ function inspectEdge(edge, lanes, details) {
   $('meaning').textContent = signal
     ? `Audio flows continuously from ${a.name} into ${b.name}, every sample. Nothing is "sent"; it is always on.`
     : `${a.name} sends "${out.label}" into ${b.name}, inlet ${edge.i + 1} (${inp.label.replace(/ \((hot|cold)\)/, '')}). ` + (kind === 'hot' ? 'That inlet is hot: the box sends as soon as this arrives.' : 'That inlet is cold: the value is stored and used the next time the hot inlet fires.');
-  const maxl = el('div', 'flow'); maxl.append(el('span', 'maxbox', label(a)), el('span', 'arrow', `outlet ${edge.o + 1} → inlet ${edge.i + 1}`), el('span', 'maxbox', label(b)));
+  const maxl = el('div', 'flow'); maxl.append(faceFor(ea, label(a), a.name), el('span', 'arrow', `outlet ${edge.o + 1} → inlet ${edge.i + 1}`), faceFor(eb, label(b), b.name));
   lanes.append(
     lane('Max', maxl),
     lane('Script', el('pre', '', `// make this cable\np.connect(n${a.id}, ${edge.o}, n${b.id}, ${edge.i});\n\n// what ${a.name} does, in v8\n${signal ? '// nothing: signals stay in MSP' : `outlet(${edge.o}, ${jsAtoms(msg)});`}`)),
@@ -420,7 +457,7 @@ function renderCards() {
   const q = $('search').value.toLowerCase(), cat = $('category').value, a = $('cards'); a.replaceChildren();
   for (const e of entries.filter((e) => (cat === 'All' || e.cat === cat) && JSON.stringify(e).toLowerCase().includes(q))) {
     const c = el('button', 'card' + (sel?.type === 'ref' && sel.id === e.id ? ' on' : ''));
-    const top = el('div', 'cardtop'); top.append(el('span', 'maxbox', e.syntax), el('span', 'muted small', e.cat));
+    const top = el('div', 'cardtop'); top.append(faceFor(e, e.syntax, e.name), el('span', 'muted small', e.cat));
     c.append(top, el('strong', '', e.name), el('p', '', e.meaning), flow(e.msg.in, '', e.msg.out));
     c.onclick = () => { sel = { type: 'ref', id: e.id }; renderCards(); renderInspector(); };
     a.append(c);
@@ -438,11 +475,19 @@ function switchTab(t) {
   else if (sel?.type === 'ref') sel = null;
   renderAll();
 }
+// Live check under the canvas: what Build would warn about, as you patch.
+function renderCheck() {
+  const c = checkPatch(state), box = $('check'); box.replaceChildren();
+  const items = [...c.errors.map((x) => ['err', x]), ...c.warnings.map((x) => ['warn', x])];
+  if (!items.length) { box.append(el('div', 'ok', '✓ Nothing to check')); return; }
+  box.append(el('div', 'checkhead', `${items.length} thing${items.length > 1 ? 's' : ''} to check`));
+  for (const [k, x] of items) box.append(el('div', k, (k === 'err' ? '✕ ' : '! ') + x));
+}
 function renderAll() {
   $('title').textContent = state.title || 'Untitled';
   $('desc').textContent = state.desc || '';
   const ri = recipes.findIndex((r) => r.name === state.title); if (ri >= 0) $('recipes').value = ri;
-  renderCanvas(); renderInspector(); renderTranslate(); renderNotes();
+  renderCanvas(); renderInspector(); renderTranslate(); renderNotes(); renderCheck();
 }
 
 for (const [id, values] of [['recipes', recipes.map((r, i) => [i, r.name])], ['addSelect', entries.map((e) => [e.id, `${e.name}  ·  ${e.syntax}`])], ['category', ['All', ...new Set(entries.map((e) => e.cat))].map((c) => [c, c])]])

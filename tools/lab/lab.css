@@ -169,3 +169,23 @@ label.check { color: var(--ink); display: flex; align-items: center; gap: 6px; }
 .maxlink summary::-webkit-details-marker { display: none; }
 .maxlink summary::before { content: "▸"; color: var(--ink-3); font-size: 11px; }
 .maxlink[open] summary::before { content: "▾"; }
+
+/* --- UI faces: Max objects drawn as they look --- */
+.node .box { padding: 0; display: flex; align-items: center; }
+.node .box.obj, .node .box.msgbox, .node .box.idea { padding: 0 8px; }
+.face { display: flex; align-items: center; gap: 4px; width: 100%; height: 100%; }
+.face svg { display: block; }
+.box.uibox, .maxbox.uibox { background: var(--sheet); padding: 0; }
+.box.msgbox, .maxbox.msgbox { background: var(--paper-2); border-color: var(--ink-2); border-radius: 5px; }
+.box.cmtbox, .maxbox.cmtbox { border-color: transparent; background: none; font-family: var(--sans); color: var(--ink-2); padding: 0 2px; }
+.node.sel .box.cmtbox { border-color: var(--accent); }
+.face-number, .face-flonum { padding: 0 4px; font: 12px var(--mono); }
+.face .tri { font-size: 10px; color: var(--ink-2); }
+.maxbox.uibox { display: inline-flex; vertical-align: middle; border: 1px solid var(--ink); border-radius: 2px; }
+.facecap { margin-top: 4px; }
+.card .maxbox.uibox, .flow .maxbox.uibox { transform-origin: left center; }
+.check { margin-top: 10px; font-size: var(--t-sm); display: grid; gap: 4px; }
+.check .checkhead { font-weight: 600; }
+.check .warn { color: var(--warn); } .check .err { color: var(--error); } .check .ok { color: var(--ok); }
+.lane .maxbox.uibox { zoom: 2; }
+.card .maxbox.uibox { zoom: 1.4; }

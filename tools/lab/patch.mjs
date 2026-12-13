@@ -3,7 +3,7 @@
 //   checkPatch(state)    structural check: ids, endpoints, port ranges, domains
 //   toV8Builder(state)   the same patch as v8 patcher-scripting code
 //   messageTrace(state)  each cable written as the message it carries
-import { entryOf, lib, inletKind } from './library.mjs';
+import { entryOf, lib, inletKind, UI_SIZE, sendsFloat, takesInt } from './library.mjs';
 
 const UI = new Set(['number', 'flonum', 'message', 'button', 'toggle', 'slider', 'comment', 'live.dial', 'v8ui']);
 export const nid = (n) => 'N' + String(n.id).padStart(3, '0');
@@ -24,7 +24,7 @@ export function toMaxpat(state) {
       id: boxId(n), maxclass: cls,
       numinlets: Math.max(1, e.inputs.length), numoutlets: e.outputs.length,
       outlettype: e.outputs.map((o) => (o.domain === 'signal' ? 'signal' : '')),
-      patching_rect: [n.x, n.y, cls === 'comment' ? 160 : Math.max(50, 8 + n.syntax.length * 7), 22],
+      patching_rect: [n.x, n.y, ...(UI_SIZE[cls] || [cls === 'comment' ? 160 : Math.max(50, 8 + n.syntax.length * 7), 22])],
       varname: n.name.replace(/[^A-Za-z0-9_]+/g, '_').replace(/^_+|_+$/g, '') || boxId(n),
     };
     if (cls === 'newobj' || cls === 'message') box.text = escapeText(n.syntax);
@@ -78,6 +78,12 @@ export function checkPatch(state, maxpat = toMaxpat(state)) {
     const a = entryOf(nodeOf(sa)), b = entryOf(nodeOf(da));
     const out = a.outputs[so], inp = b.inputs[di];
     if (out && inp && out.domain === 'signal' && inp.domain === 'message') warnings.push(`${label(nodeOf(sa))} sends a signal into ${label(nodeOf(da))} inlet ${di + 1}, which expects messages (use snapshot~)`);
+    const na = nodeOf(sa), nb = nodeOf(da);
+    if (na && nb && di === 0 && sendsFloat(na) && takesInt(nb)) warnings.push(`${label(na)} sends decimals into ${label(nb)}, a whole-number box: the decimals are dropped (0.7 becomes 0). Use a flonum, or scale to a whole-number range.`);
+    if (na && nb && nb.ref === 'metro' && di === 1 && sendsFloat(na) === false && na.ref === 'number') {
+      const src = state.edges.find((x) => x.b === na.id); const up = src && nodeOf('obj-' + src.a);
+      if (up && ['scale', 'zmap'].includes(up.ref)) { const hi = Math.max(...up.syntax.split(/\s+/).slice(3, 5).map(Number)); if (hi <= 5) warnings.push(`${label(nb)} gets its interval from ${label(up)}, which outputs at most ${hi}. The interval is in milliseconds, so that is far too fast. Try "${up.syntax.split(/\s+/).slice(0, 3).join(' ')} 1000. 50." instead.`); }
+    }
     if (out && inp && out.domain === 'message' && inp.domain === 'signal') warnings.push(`${label(nodeOf(da))} inlet ${di + 1} wants a signal (use sig~ or line~)`);
   }
   const refs = new Set(state.nodes.filter((n) => n.on !== false).map((n) => n.ref));
@@ -88,7 +94,7 @@ export function checkPatch(state, maxpat = toMaxpat(state)) {
   for (const n of state.nodes) if (n.ref !== 'idea' && !lib[n.ref]) errors.push(`${nid(n)} uses unknown object "${n.ref}"`);
   return { ok: errors.length === 0, errors, warnings };
 }
-const label = (n) => (n ? `${nid(n)} ${n.name}` : '?');
+const label = (n) => (n ? `${n.name} [${n.syntax.split(' ')[0] || n.ref}]` : '?');
 
 // v8 patcher scripting that rebuilds the patch: paste into a v8 in an empty patcher, send it "build".
 export function toV8Builder(state) {

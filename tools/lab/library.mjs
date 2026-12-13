@@ -215,7 +215,7 @@ E({ id: 'live.dial', name: 'Live dial', key: 'N', cat: 'Ableton', maxclass: 'liv
   meaning: 'A dial Live can automate and map.', args: 'Inspector: range, unit, type, start value.',
   inputs: [p('value')], outputs: [p('value'), p('normalised')],
   msg: { in: '0.5', out: '1000. and 0.5' },
-  js: '// v8 can read it via parameter listeners; the dial itself stays a box',
+  js: '// the dial stays a box;\n// v8 can listen to its parameter',
   related: ['pack', 'scale'] });
 E({ id: 'live.remote~', name: 'Drive a Live parameter', key: 'N', cat: 'Ableton', maxclass: 'newobj', syntax: 'live.remote~',
   meaning: 'Takes over a mapped parameter. Can override its automation.', args: 'Send it an id. Check normalised mode in installed help.',
@@ -278,6 +278,17 @@ E({ id: 'gen~', name: 'Custom DSP', key: 'N', cat: 'Scripts', maxclass: 'newobj'
 
 export const lib = Object.fromEntries(entries.map((e) => [e.id, e]));
 
+// Default sizes of Max's UI objects [width, height], so the Lab draws them and Build places them alike.
+export const UI_SIZE = { toggle: [24, 24], button: [24, 24], slider: [20, 100], number: [50, 22], flonum: [56, 22], 'live.dial': [44, 48], v8ui: [64, 64] };
+
+// Does this box send decimals? Used to warn when floats land in whole-number boxes.
+export const sendsFloat = (n) => {
+  if (['flonum', 'float', 'line', 'expr', 'live.dial', 'snapshot~'].includes(n.ref)) return true;
+  if (['scale', 'zmap', 'clip', '*', '+', 'pack', 'pak'].includes(n.ref)) return /\d\.|\.\d/.test(n.syntax.split(/\s+/).slice(1).join(' '));
+  return false;
+};
+export const takesInt = (n) => n.ref === 'number' || n.ref === 'int';
+
 // Objects whose ports depend on their arguments, e.g. [unpack f f f] has three outlets.
 const words = (t) => String(t || '').trim().split(/\s+/).slice(1);
 const TYPE = { b: 'bang', f: 'float', i: 'int', l: 'list', s: 'symbol', a: 'anything' };
@@ -315,7 +326,7 @@ export const recipes = [
     items: [['udpreceive', 30, 25], ['route', 30, 125, 'Pick /xy', 'route /xy'], ['prepend', 30, 225, 'Name it xy', 'prepend xy'], ['v8', 30, 325, 'XY adapter', 'v8 xy_spike.js'], ['flonum', 30, 445, 'X'], ['flonum', 250, 445, 'Y'], ['pak', 30, 555, 'Pair'], ['prepend', 30, 655, 'Address', 'prepend /xy/out'], ['udpsend', 30, 755], ['print', 290, 225, 'Console', 'print LAB']],
     links: [[0, 0, 1, 0], [1, 0, 2, 0], [2, 0, 3, 0], [3, 0, 4, 0], [3, 1, 5, 0], [4, 0, 6, 0], [5, 0, 6, 1], [6, 0, 7, 0], [7, 0, 8, 0], [1, 1, 9, 0]] },
   { name: 'Normalise MIDI', desc: 'Turn a 0 to 127 slider into 0 to 1.',
-    items: [['slider', 40, 30], ['scale', 40, 155], ['flonum', 40, 280]], links: [[0, 0, 1, 0], [1, 0, 2, 0]] },
+    items: [['slider', 40, 20], ['scale', 40, 170], ['flonum', 40, 250]], links: [[0, 0, 1, 0], [1, 0, 2, 0]] },
   { name: 'Smooth a value', desc: 'Target and stored time go to a signal ramp. The right inlet changes time without sending.',
     items: [['flonum', 30, 30, 'Target'], ['flonum', 250, 30, 'Time ms'], ['pack', 110, 155, 'Target and time', 'pack 0. 50.'], ['line~', 110, 280]],
     links: [[0, 0, 2, 0], [1, 0, 2, 1], [2, 0, 3, 0]] },
