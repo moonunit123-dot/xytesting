@@ -112,3 +112,15 @@ test('cable rules: bad, maybe, good, and their fixes', async () => {
   assert.equal(rateCable(st, sl, 0, sl, 0).level, 'bad');
   assert.ok(suggestNext(sl, 0).some((x) => x.ref === 'scale'));
 });
+
+test('every device builds clean and is a valid Lab patch', async () => {
+  const { devices, recipeState, validState } = await import('../tools/lab/library.mjs');
+  const { checkPatch } = await import('../tools/lab/patch.mjs');
+  assert.ok(devices.length >= 6);
+  for (const d of devices) {
+    const s = { ...recipeState(d), notes: [], collection: [] };
+    assert.ok(validState(s), d.name);
+    const r = checkPatch(s);
+    assert.deepEqual([r.errors, r.warnings], [[], []], d.name);
+  }
+});

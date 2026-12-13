@@ -95,6 +95,12 @@ pre{background:var(--paper);border:1px solid var(--rule);padding:10px;margin:6px
 .seg button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
 .au{font-size:14px;color:var(--ink2)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+.box.dev{background:var(--paper2);border:1px solid var(--ink2);border-radius:6px;padding:0;color:var(--ink)}
+#addBtn{font-size:24px;font-weight:600}
+.chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:6px}
+.chips button{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:0;padding:6px 10px;min-height:52px;text-align:left}
+.chips code{font:12px var(--mono)}.chips span{font-size:12px;color:var(--ink2)}
+.item.dev{cursor:default}
 
 </style>
 </head>
@@ -113,7 +119,7 @@ pre{background:var(--paper);border:1px solid var(--rule);padding:10px;margin:6px
 <p id="status" role="status" aria-live="polite"></p>
 
 <nav class="bar">
-  <button id="addBtn">+ Node</button>
+  <button id="addBtn" class="primary" aria-label="Add a box or device">+</button>
   <button id="modBtn">Modules</button>
   <button id="lockBtn" aria-pressed="false">Play</button>
   <button id="undoBtn">Undo</button>
@@ -129,7 +135,7 @@ pre{background:var(--paper);border:1px solid var(--rule);padding:10px;margin:6px
 <script>
 {
 // ---- library.mjs (inlined from tools/lab) ----
-const { p, entries, lib, UI_SIZE, sendsFloat, takesInt, alias, inletKind, refFromText, idea, entryOf, recipes, recipeState, validState } = (() => {
+const { p, entries, lib, UI_SIZE, sendsFloat, takesInt, alias, inletKind, refFromText, idea, entryOf, recipes, devices, recipeState, validState } = (() => {
 // FIELD LAB library: one source of truth for the browser Lab, the .maxpat generator and the tests.
 // Each entry maps one Max object three ways:
 //   max  - the box you type in Max (maxclass + object text)
@@ -408,10 +414,73 @@ E({ id: 'gen~', name: 'Custom DSP', key: 'N', cat: 'Scripts', maxclass: 'newobj'
   js: '// GenExpr, not JS: out1 = in1 * 0.5;',
   related: ['*~'] });
 
+
+// --- Sound sources and viewers (used by the devices below) ------------------
+E({ id: 'cycle~', name: 'Sine oscillator', key: 'N', cat: 'Sources', maxclass: 'newobj', syntax: 'cycle~ 220.',
+  meaning: 'A sine wave at the frequency you give it. Slow it right down and it is an LFO.', args: 'cycle~ <Hz>',
+  inputs: [p('frequency Hz', 'mixed'), p('phase 0 to 1', 'mixed')], outputs: [p('sine', 'signal')],
+  msg: { in: '220.', out: 'signal~' }, js: '// audio: stays a Max object (or write it in gen~)', related: ['phasor~', 'scope~'] });
+E({ id: 'phasor~', name: 'Ramp oscillator', key: 'N', cat: 'Sources', maxclass: 'newobj', syntax: 'phasor~ 1.',
+  meaning: 'A rising ramp from 0 to 1, over and over. The heartbeat of many LFOs and sequencers.', args: 'phasor~ <Hz>',
+  inputs: [p('frequency Hz', 'mixed'), p('phase 0 to 1', 'mixed')], outputs: [p('ramp 0 to 1', 'signal')],
+  msg: { in: '1.', out: 'signal~' }, js: '// audio: stays a Max object', related: ['cycle~'] });
+E({ id: 'saw~', name: 'Saw oscillator', key: 'N', cat: 'Sources', maxclass: 'newobj', syntax: 'saw~ 220.',
+  meaning: 'A bright sawtooth wave without aliasing.', args: 'saw~ <Hz>',
+  inputs: [p('frequency Hz', 'mixed')], outputs: [p('saw', 'signal')],
+  msg: { in: '220.', out: 'signal~' }, js: '// audio: stays a Max object', related: ['rect~', 'tri~'] });
+E({ id: 'rect~', name: 'Square oscillator', key: 'N', cat: 'Sources', maxclass: 'newobj', syntax: 'rect~ 220.',
+  meaning: 'A square (pulse) wave. The right inlet sets the pulse width.', args: 'rect~ <Hz> <width 0 to 1>',
+  inputs: [p('frequency Hz', 'mixed'), p('pulse width', 'mixed')], outputs: [p('square', 'signal')],
+  msg: { in: '220.', out: 'signal~' }, js: '// audio: stays a Max object', related: ['saw~', 'tri~'] });
+E({ id: 'tri~', name: 'Triangle oscillator', key: 'N', cat: 'Sources', maxclass: 'newobj', syntax: 'tri~ 220.',
+  meaning: 'A soft triangle wave.', args: 'tri~ <Hz>',
+  inputs: [p('frequency Hz', 'mixed'), p('slope', 'mixed')], outputs: [p('triangle', 'signal')],
+  msg: { in: '220.', out: 'signal~' }, js: '// audio: stays a Max object', related: ['saw~', 'rect~'] });
+E({ id: 'selector~', name: 'Pick one signal', key: 'N', cat: 'Sources', maxclass: 'newobj', syntax: 'selector~ 4 1',
+  meaning: 'Passes one of its signal inputs. 0 is silence; 1 is the first input.', args: 'selector~ <inputs> <starting choice>',
+  inputs: [p('choice'), p('input 1', 'signal'), p('input 2', 'signal')], outputs: [p('chosen', 'signal')],
+  msg: { in: '2', out: 'signal~' }, js: '// audio: stays a Max object', related: ['gate'] });
+E({ id: 'scope~', name: 'Wave viewer', key: 'N', cat: 'Sources', maxclass: 'scope~', syntax: 'scope~',
+  meaning: 'Draws the signal coming in, like an oscilloscope.', args: 'Inspector: buffer size, range.',
+  inputs: [p('signal', 'signal'), p('y signal', 'signal')], outputs: [],
+  msg: { in: 'signal~', out: '-' }, js: '// display only', related: ['cycle~'] });
+E({ id: 'adsr~', name: 'Envelope', key: 'N', cat: 'Sources', maxclass: 'newobj', syntax: 'adsr~ 10 200 0.6 400',
+  meaning: 'Attack, decay, sustain, release. A number above 0 starts it (its size sets the peak); 0 lets it go.', args: 'adsr~ <attack ms> <decay ms> <sustain 0 to 1> <release ms>',
+  inputs: [p('velocity: start / 0 releases', 'mixed'), p('attack ms (cold)'), p('decay ms (cold)'), p('sustain (cold)'), p('release ms (cold)')], outputs: [p('envelope', 'signal')],
+  msg: { in: '0.8 and 0', out: 'signal~' }, js: '// audio: stays a Max object', related: ['*~'] });
+// --- MIDI and sequencing ------------------------------------------------------
+E({ id: 'counter', name: 'Counter', key: 'N', cat: 'MIDI', maxclass: 'newobj', syntax: 'counter 1 8',
+  meaning: 'Counts up on each bang and wraps round. With two numbers they are the lowest and highest.', args: 'counter <min> <max>',
+  inputs: [p('bang'), p('direction (cold)'), p('reset to (cold)'), p('max (cold)')], outputs: [p('count'), p('underflow'), p('carry'), p('carry count')],
+  msg: { in: 'bang', out: '3' }, js: 'n = n >= max ? min : n + 1; outlet(0, n);', related: ['metro', 'multislider'] });
+E({ id: 'multislider', name: 'Step sliders', key: 'N', cat: 'MIDI', maxclass: 'multislider', syntax: 'multislider',
+  meaning: 'A row of sliders: here, one per step. "fetch 3" sends step 3 out of the right outlet.', args: 'Inspector: number of sliders, range.',
+  inputs: [p('list / fetch')], outputs: [p('all steps'), p('fetched step')],
+  msg: { in: 'fetch 3', out: '0.42 and 0.42' }, js: 'outlet(1, steps[n - 1]);', related: ['counter'] });
+E({ id: 'makenote', name: 'Note with length', key: 'N', cat: 'MIDI', maxclass: 'newobj', syntax: 'makenote 100 120',
+  meaning: 'Turns a pitch into a note-on, then a note-off after the length. Sends velocity first, then pitch.', args: 'makenote <velocity> <length ms>',
+  inputs: [p('pitch'), p('velocity (cold)'), p('length ms (cold)')], outputs: [p('pitch'), p('velocity')],
+  msg: { in: '60', out: '60 and 100' }, js: 'outlet(1, vel); outlet(0, pitch); // note-off later', related: ['midiformat'] });
+E({ id: 'midiformat', name: 'Notes to MIDI bytes', key: 'N', cat: 'MIDI', maxclass: 'newobj', syntax: 'midiformat',
+  meaning: 'Packs a "pitch velocity" list into raw MIDI for midiout.', args: '-',
+  inputs: [p('note: pitch velocity'), p('poly pressure'), p('control change'), p('program'), p('aftertouch'), p('pitch bend'), p('channel (cold)')], outputs: [p('MIDI bytes')],
+  msg: { in: '60 100', out: '144 60 100' }, js: 'outlet(0, [0x90, pitch, vel]);', related: ['midiout', 'midiparse'] });
+E({ id: 'midiout', name: 'MIDI out to Live', key: 'N', cat: 'MIDI', maxclass: 'newobj', syntax: 'midiout',
+  meaning: 'In a Max MIDI Effect or Instrument, sends MIDI on to the next device in Live.', args: '-',
+  inputs: [p('MIDI bytes')], outputs: [],
+  msg: { in: '144 60 100', out: '-' }, js: '// Max object', related: ['midiformat'] });
+E({ id: 'midiin', name: 'MIDI in from Live', key: 'N', cat: 'MIDI', maxclass: 'newobj', syntax: 'midiin',
+  meaning: 'MIDI arriving at the device from Live, one byte at a time.', args: '-',
+  inputs: [], outputs: [p('MIDI bytes')],
+  msg: { in: '-', out: '144 60 100' }, js: '// Max object', related: ['midiparse'] });
+E({ id: 'midiparse', name: 'MIDI bytes to notes', key: 'N', cat: 'MIDI', maxclass: 'newobj', syntax: 'midiparse',
+  meaning: 'Sorts raw MIDI into notes, controllers, bends and so on.', args: '-',
+  inputs: [p('MIDI bytes')], outputs: [p('note: pitch velocity'), p('poly pressure'), p('control change'), p('program'), p('aftertouch'), p('pitch bend'), p('channel'), p('other')],
+  msg: { in: '144 60 100', out: '60 100' }, js: 'if ((b0 & 0xF0) === 0x90) outlet(0, [b1, b2]);', related: ['midiin', 'unpack'] });
 const lib = Object.fromEntries(entries.map((e) => [e.id, e]));
 
 // Default sizes of Max's UI objects [width, height], so the Lab draws them and Build places them alike.
-const UI_SIZE = { toggle: [24, 24], button: [24, 24], slider: [20, 100], number: [50, 22], flonum: [56, 22], 'live.dial': [44, 48], v8ui: [64, 64] };
+const UI_SIZE = { toggle: [24, 24], button: [24, 24], slider: [20, 100], number: [50, 22], flonum: [56, 22], 'live.dial': [44, 48], v8ui: [64, 64], 'scope~': [130, 80], multislider: [120, 60] };
 
 // Does this box send decimals? Used to warn when floats land in whole-number boxes.
 const sendsFloat = (n) => {
@@ -430,6 +499,7 @@ const vary = {
   unpack: (a) => ({ outputs: (a.length ? a : ['0', '0']).map(() => p('item')) }),
   trigger: (a) => ({ outputs: (a.length ? a : ['b', 'b']).map((v, i, all) => p(`${TYPE[v] || v} (${ordinal(all.length - i)})`)) }),
   select: (a) => ({ inputs: a.length > 1 ? [p('value')] : [p('value'), p('match')], outputs: [...(a.length ? a : ['0']).map((v) => p(`bang on ${v}`)), p('no match')] }),
+  'selector~': (a) => ({ inputs: [p('choice'), ...Array.from({ length: Math.max(1, +a[0] || 1) }, (_, i) => p(`input ${i + 1}`, 'signal'))] }),
   route: (a) => ({ outputs: [...(a.length ? a : ['0']).map((v) => p(`${v}`)), p('no match')] }),
   gate: (a) => ({ outputs: Array.from({ length: Math.max(1, +a[0] || 1) }, (_, i) => p(`out ${i + 1}`)) }),
   expr: (a) => { const m = [...a.join(' ').matchAll(/\$[fis](\d+)/g)].map((x) => +x[1]); const n = Math.max(1, ...m); return { inputs: Array.from({ length: n }, (_, i) => p(`$${i + 1}${i ? ' (cold)' : ' (hot)'}`)) }; },
@@ -476,6 +546,30 @@ const recipes = [
     links: [[0, 0, 1, 0], [1, 0, 2, 0], [2, 0, 4, 1], [3, 0, 4, 0], [4, 0, 5, 0]] },
 ];
 
+
+// Devices: small Max for Live building blocks. Same format as recipes; the companion can drop one
+// in as a single device box or unpacked into this patch. `icon` picks the device box picture.
+const devices = [
+  { id: 'filter', name: 'Filter', icon: 'filter', kind: 'Audio Effect', desc: 'Stereo low-pass with a cutoff dial and a short glide so it never clicks.',
+    items: [['plugin~', 30, 20, 'Audio in'], ['live.dial', 250, 10, 'Cutoff'], ['scale', 250, 95, 'Cutoff in Hz', 'scale 0 127 100. 8000.'], ['pack', 250, 170, 'Hz and glide', 'pack 0. 20'], ['line~', 250, 245, 'Cutoff glide', 'line~ 1000.'], ['lores~', 30, 330, 'Left filter', 'lores~ 1000. 0.5'], ['lores~', 250, 330, 'Right filter', 'lores~ 1000. 0.5'], ['plugout~', 130, 420, 'Audio out']],
+    links: [[0, 0, 5, 0], [0, 1, 6, 0], [1, 0, 2, 0], [2, 0, 3, 0], [3, 0, 4, 0], [4, 0, 5, 1], [4, 0, 6, 1], [5, 0, 7, 0], [6, 0, 7, 1]] },
+  { id: 'seq', name: 'Step sequencer', icon: 'steps', kind: 'MIDI Effect', desc: 'Eight steps: a clock counts 1 to 8, each step\'s slider picks a note from 48 to 72.',
+    items: [['toggle', 30, 10, 'Run'], ['metro', 30, 75, 'Step clock', 'metro 125'], ['counter', 30, 145, 'Step number', 'counter 1 8'], ['message', 30, 215, 'Read step', 'fetch $1'], ['multislider', 30, 285, 'Steps'], ['scale', 30, 395, 'Step to note', 'scale 0. 1. 48 72'], ['makenote', 30, 465, 'Note length', 'makenote 100 120'], ['pack', 30, 540, 'Pitch and velocity', 'pack 0 0'], ['midiformat', 30, 615], ['midiout', 30, 690]],
+    links: [[0, 0, 1, 0], [1, 0, 2, 0], [2, 0, 3, 0], [3, 0, 4, 0], [4, 1, 5, 0], [5, 0, 6, 0], [6, 1, 7, 1], [6, 0, 7, 0], [7, 0, 8, 0], [8, 0, 9, 0]] },
+  { id: 'lfo', name: 'LFO', icon: 'sine', kind: 'Audio Effect', desc: 'A slow sine you can watch, with its value as a number. Wire the number on to whatever it should move.',
+    items: [['live.dial', 30, 10, 'Rate'], ['scale', 30, 95, 'Rate in Hz', 'scale 0 127 0.05 10.'], ['cycle~', 30, 170, 'Slow sine', 'cycle~ 1.'], ['scope~', 30, 250, 'Watch it'], ['snapshot~', 250, 250, 'Read it', 'snapshot~ 50'], ['flonum', 250, 330, 'LFO value']],
+    links: [[0, 0, 1, 0], [1, 0, 2, 0], [2, 0, 3, 0], [2, 0, 4, 0], [4, 0, 5, 0]] },
+  { id: 'adsr', name: 'ADSR', icon: 'env', kind: 'Instrument', desc: 'Notes in from Live start an envelope that shapes a sine tone. Velocity sets the peak.',
+    items: [['midiin', 30, 10], ['midiparse', 30, 85], ['unpack', 30, 160, 'Pitch and velocity', 'unpack 0 0'], ['scale', 170, 235, 'Velocity 0 to 1', 'scale 0 127 0. 1.'], ['adsr~', 170, 310, 'Envelope', 'adsr~ 10 200 0.6 400'], ['cycle~', 400, 310, 'Tone', 'cycle~ 220.'], ['*~', 300, 400, 'Shape the tone', '*~'], ['plugout~', 300, 480, 'Audio out'], ['scope~', 30, 400, 'See the envelope']],
+    links: [[0, 0, 1, 0], [1, 0, 2, 0], [2, 1, 3, 0], [3, 0, 4, 0], [5, 0, 6, 0], [4, 0, 6, 1], [6, 0, 7, 0], [6, 0, 7, 1], [4, 0, 8, 0]] },
+  { id: 'osc', name: 'Oscillator', icon: 'saw', kind: 'Instrument', desc: 'Four wave shapes; the number picks one (1 sine, 2 saw, 3 square, 4 triangle) and the viewer shows it.',
+    items: [['number', 30, 10, 'Wave 1 to 4'], ['live.dial', 300, 10, 'Pitch'], ['scale', 300, 95, 'Pitch in Hz', 'scale 0 127 55. 880.'], ['cycle~', 30, 170, 'Sine', 'cycle~ 220.'], ['saw~', 140, 170, 'Saw', 'saw~ 220.'], ['rect~', 250, 170, 'Square', 'rect~ 220.'], ['tri~', 360, 170, 'Triangle', 'tri~ 220.'], ['selector~', 30, 250, 'Pick a wave', 'selector~ 4 1'], ['scope~', 30, 330, 'See the wave'], ['*~', 250, 330, 'Quieter', '*~ 0.2'], ['plugout~', 250, 410, 'Audio out']],
+    links: [[0, 0, 7, 0], [1, 0, 2, 0], [2, 0, 3, 0], [2, 0, 4, 0], [2, 0, 5, 0], [2, 0, 6, 0], [3, 0, 7, 1], [4, 0, 7, 2], [5, 0, 7, 3], [6, 0, 7, 4], [7, 0, 8, 0], [7, 0, 9, 0], [9, 0, 10, 0], [9, 0, 10, 1]] },
+  { id: 'utility', name: 'Utility', icon: 'fader', kind: 'Audio Effect', desc: 'Stereo gain with a smooth dial, like the first job of Live\'s Utility.',
+    items: [['plugin~', 30, 20, 'Audio in'], ['live.dial', 250, 10, 'Gain'], ['scale', 250, 95, 'Gain 0 to 1', 'scale 0 127 0. 1.'], ['pack', 250, 170, 'Gain and glide', 'pack 0. 20'], ['line~', 250, 245, 'Gain glide'], ['*~', 30, 330, 'Left gain', '*~'], ['*~', 180, 330, 'Right gain', '*~'], ['plugout~', 100, 420, 'Audio out']],
+    links: [[0, 0, 5, 0], [0, 1, 6, 0], [1, 0, 2, 0], [2, 0, 3, 0], [3, 0, 4, 0], [4, 0, 5, 1], [4, 0, 6, 1], [5, 0, 7, 0], [6, 0, 7, 1]] },
+];
+
 // Turn a recipe into Lab state nodes/edges (used by the Lab and by tests).
 function recipeState(r, start = 1) {
   let next = start;
@@ -493,7 +587,7 @@ function validState(s) {
     && s.collection.every((n) => typeof n.text === 'string' && typeof n.title === 'string');
 }
 
-return { p, entries, lib, UI_SIZE, sendsFloat, takesInt, alias, inletKind, refFromText, idea, entryOf, recipes, recipeState, validState };
+return { p, entries, lib, UI_SIZE, sendsFloat, takesInt, alias, inletKind, refFromText, idea, entryOf, recipes, devices, recipeState, validState };
 })();
 // ---- rules.mjs (inlined from tools/lab) ----
 const { outRange, inRange, rateCable, suggestNext } = (() => {
@@ -639,6 +733,14 @@ const NEXT = {
   '*~': [['plugout~', 'plugout~', 'send it to Live'], ['snapshot~', 'snapshot~ 50', 'watch the level']],
   'lores~': [['*~', '*~ 0.5', 'trim the level'], ['plugout~', 'plugout~', 'send it to Live']],
   udpreceive: [['route', 'route /xy', 'pick one address'], ['print', 'print OSC', 'log everything']],
+  'cycle~': [['scope~', 'scope~', 'watch the wave'], ['snapshot~', 'snapshot~ 50', 'read it as numbers']],
+  'phasor~': [['scope~', 'scope~', 'watch the ramp'], ['snapshot~', 'snapshot~ 50', 'read it as numbers']],
+  'selector~': [['scope~', 'scope~', 'watch the wave'], ['*~', '*~ 0.2', 'set the level']],
+  'adsr~': [['*~', '*~', 'shape a sound with it'], ['scope~', 'scope~', 'watch the envelope']],
+  counter: [['message', 'fetch $1', 'read that step'], ['number', 'number', 'see the count']],
+  multislider: [['scale', 'scale 0. 1. 48 72', 'turn steps into notes'], ['makenote', 'makenote 100 120', 'play it as a note']],
+  makenote: [['pack', 'pack 0 0', 'pitch and velocity together'], ['print', 'print NOTE', 'log it']],
+  midiparse: [['unpack', 'unpack 0 0', 'split pitch and velocity'], ['print', 'print MIDI', 'log it']],
   route: [['prepend', 'prepend xy', 'name it'], ['unpack', 'unpack f f', 'split the values']],
 };
 function suggestNext(n, o) {
@@ -865,8 +967,8 @@ const measure = document.createElement('canvas').getContext('2d');
 measure.font = '12px ui-monospace, Menlo, "SF Mono", monospace';
 const cls = (n) => (n.ref === 'idea' ? 'idea' : entryOf(n).maxclass);
 const text = (n) => (n.ref === 'idea' ? n.syntax || n.name : n.syntax || entryOf(n).maxclass);
-const W = (n) => UI_SIZE[cls(n)]?.[0] ?? Math.max(cls(n) === 'comment' ? 40 : 60, Math.ceil(20 + measure.measureText(text(n)).width));
-const H = (n) => UI_SIZE[cls(n)]?.[1] ?? 22;
+const W = (n) => n.device ? 150 : UI_SIZE[cls(n)]?.[0] ?? Math.max(cls(n) === 'comment' ? 40 : 60, Math.ceil(20 + measure.measureText(text(n)).width));
+const H = (n) => n.device ? 58 : UI_SIZE[cls(n)]?.[1] ?? 22;
 const ins = (n) => entryOf(n).inputs, outs = (n) => entryOf(n).outputs;
 const portX = (n, j, c) => n.x + (c <= 1 ? 0 : (j * (W(n) - 10)) / (c - 1));
 const inPt = (n, i) => [portX(n, i, ins(n).length) + 5, n.y + 16];
@@ -877,8 +979,38 @@ const LEVEL_VAR = { good: 'var(--good)', maybe: 'var(--maybe)', bad: 'var(--bad)
 // ---------- faces ----------
 const vals = new Map(), mem = new Map();
 const svg = (w, h, inner) => `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true">${inner}</svg>`;
+const ICON = {
+  sine: 'M2 14 C8 0 12 0 16 14 S24 28 30 14 S38 0 38 6', saw: 'M2 22 L14 4 L14 22 L26 4 L26 22 L38 4',
+  steps: 'M3 24 V14 M9 24 V8 M15 24 V18 M21 24 V5 M27 24 V12 M33 24 V20', env: 'M2 24 L8 3 L14 11 L28 11 L38 24',
+  filter: 'M2 9 H22 C28 9 30 12 32 18 L36 26', fader: 'M20 3 V25 M13 16 H27',
+};
+function waveD(type, w, h, cycles = 2) {
+  const pts = [];
+  for (let x = 0; x <= w; x += 2) {
+    const t = (x / w) * cycles, f = t % 1;
+    let y = type === 'sine' ? Math.sin(2 * Math.PI * t) : type === 'saw' || type === 'ramp' ? 2 * f - 1 : type === 'square' ? (f < 0.5 ? 1 : -1) : type === 'triangle' ? 1 - 4 * Math.abs(f - 0.5)
+      : type === 'env' ? (() => { const u = x / w; return u < 0.12 ? -1 + 2 * u / 0.12 : u < 0.3 ? 1 - 0.8 * (u - 0.12) / 0.18 : u < 0.72 ? 0.2 : 0.2 - 1.2 * (u - 0.72) / 0.28; })() : 0;
+    pts.push(`${x} ${(h / 2 - y * (h / 2 - 8)).toFixed(1)}`);
+  }
+  return 'M' + pts.join(' L');
+}
+const WAVE = { 'cycle~': 'sine', 'saw~': 'saw', 'phasor~': 'ramp', 'rect~': 'square', 'tri~': 'triangle', 'adsr~': 'env' };
+function waveInto(n, inlet = 0, depth = 0) {
+  const e = state.edges.find((x) => x.b === n.id && x.i === inlet && x.on !== false), A = e && node(e.a);
+  if (!A || depth > 6) return null;
+  if (WAVE[A.ref]) return WAVE[A.ref];
+  if (A.ref === 'selector~') { const k = mem.get(A.id)?.v ?? +(words(A)[1] ?? 1); return k > 0 ? waveInto(A, k, depth + 1) : 'flat'; }
+  return waveInto(A, 0, depth + 1);
+}
+const STEPS = [0.2, 0.55, 0.35, 0.8, 0.6, 0.25, 0.7, 0.45];
 function face(n) {
   const c = cls(n), v = vals.get(n.id), [w, h] = UI_SIZE[c] || [0, 0];
+  if (n.device) { const d = devices.find((x) => x.id === n.device);
+    return svg(150, 58, `<text x="10" y="22" font-size="13" font-weight="650" fill="currentColor" font-family="system-ui,sans-serif">${esc(n.name)}</text><text x="10" y="40" font-size="10" fill="var(--ink2)" font-family="system-ui,sans-serif">${esc(d?.kind || 'Device')} · tap to unpack</text><g transform="translate(104 15)"><path d="${ICON[d?.icon] || ICON.fader}" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g>`); }
+  if (c === 'scope~') { const t = waveInto(n) || 'flat';
+    return svg(w, h, `<rect width="${w}" height="${h}" fill="var(--paper2)"/><line x1="0" y1="${h / 2}" x2="${w}" y2="${h / 2}" stroke="var(--rule)"/><path d="${waveD(t, w, h)}" fill="none" stroke="var(--accent)" stroke-width="1.6"/><text x="5" y="12" font-size="9" fill="var(--ink3)" font-family="system-ui,sans-serif">${t === 'flat' ? 'nothing in' : t}</text>`); }
+  if (c === 'multislider') { const m = mem.get(n.id) || {}, st = m.s || STEPS, bw = w / st.length;
+    return svg(w, h, st.map((x, k) => `<rect x="${k * bw + 1.5}" y="${(h - 4) * (1 - x) + 2}" width="${bw - 3}" height="${(h - 4) * x}" fill="${m.cur === k + 1 ? 'var(--accent)' : 'currentColor'}"/>`).join('')); }
   if (c === 'toggle') return svg(w, h, v ? '<path d="M6 6L18 18M18 6L6 18" stroke="currentColor" stroke-width="2"/>' : '<path d="M6 6L18 18M18 6L6 18" stroke="var(--rule)" stroke-width="1.5"/>');
   if (c === 'button') return svg(w, h, '<circle cx="12" cy="12" r="7.5" fill="none" stroke="currentColor" stroke-width="1.5"/>');
   if (c === 'slider') { const f = Math.max(0, Math.min(1, (v ?? 64) / 127)), y = 4 + (h - 8) * (1 - f);
@@ -909,11 +1041,11 @@ function nodeHTML(n, ghost) {
     const sn = cd && drag?.snap && drag.snap.n.id === n.id && drag.snap.i === j;
     return `<i class="port ${dir} ${kind === 'cold' ? 'cold' : kind === 'signal' ? 'signal' : ''} ${cd ? 'cand-' + cd.level : ''} ${sn ? 'snap' : ''}" style="left:${portX(n, j, list.length) - n.x}px"></i>`;
   }).join('');
-  const v = vals.get(n.id), showVal = v !== undefined && !['number', 'flonum', 'live.dial', 'slider', 'toggle'].includes(c);
+  const v = vals.get(n.id), showVal = v !== undefined && !['number', 'flonum', 'live.dial', 'slider', 'toggle', 'scope~', 'multislider'].includes(c) && !n.device;
   const klass = ['node', ghost !== undefined ? 'ghost' : '', sel?.type === 'node' && sel.id === n.id ? 'sel' : '', n.on === false ? 'off' : ''].join(' ');
   return `<div class="${klass}" data-id="${ghost !== undefined ? '' : n.id}" ${ghost !== undefined ? `data-ghost="${ghost}"` : ''} style="left:${n.x}px;top:${n.y}px">`
     + `<span class="nm">${esc(ghost !== undefined ? '+ ' + n.why : n.name)}</span>`
-    + `<div class="box ${ui ? 'ui' : ''} ${c === 'message' ? 'msg' : ''} ${c === 'idea' || c === 'comment' ? 'idea' : ''}" style="width:${W(n)}px;height:${H(n)}px">`
+    + `<div class="box ${ui ? 'ui' : ''} ${c === 'message' ? 'msg' : ''} ${n.device ? 'dev' : c === 'idea' || c === 'comment' ? 'idea' : ''}" style="width:${W(n)}px;height:${H(n)}px">`
     + face(n) + portHTML(e.inputs, 'in') + portHTML(e.outputs, 'out') + (showVal ? `<span class="val">${esc(fmtN(v))}</span>` : '') + '</div></div>';
 }
 const curve = ([x1, y1], [x2, y2]) => { const d = Math.max(24, Math.abs(y2 - y1) / 2); return `M${x1} ${y1} C${x1} ${y1 + d} ${x2} ${y2 - d} ${x2} ${y2}`; };
@@ -1038,7 +1170,7 @@ const words = (n) => n.syntax.trim().split(/\s+/).slice(1);
 const isIntArgs = (a) => a.every((x) => !/[.]/.test(x));
 const mm = (n) => { if (!mem.has(n.id)) mem.set(n.id, {}); return mem.get(n.id); };
 let timers = [], drawQueued = false;
-function show(n, v) { vals.set(n.id, v); if (!drawQueued) { drawQueued = true; requestAnimationFrame(() => { drawQueued = false; render(); }); } }
+function show(n, v) { vals.set(n.id, v); if (!drawQueued) { drawQueued = true; setTimeout(() => { drawQueued = false; render(); }, 30); } }
 function flash(n) { const d = document.querySelector(`.node[data-id="${n.id}"]`); if (d) { d.classList.add('flash'); setTimeout(() => d.classList.remove('flash'), 90); } }
 function send(n, o, v, d = 0) {
   if (d > 80) return status('Stopped: the values ran in a loop.');
@@ -1075,7 +1207,16 @@ function recv(n, i, v, d) {
       if (on) { const ms = m.ms ?? +(w[0] || 5); send(n, 0, 'bang'); m.t = setInterval(() => send(n, 0, 'bang'), Math.max(1, ms)); timers.push(m.t); show(n, `on · ${Math.round(ms)} ms`); }
       else show(n, 'off');
       break; }
-    case 'message': { flash(n); const parts = n.syntax.split(/\s+/).map((x) => (isNaN(+x) ? x : +x)); out(0, parts.length === 1 ? parts[0] : parts.join(' ')); break; }
+    case 'selector~': if (i === 0) { m.v = Math.max(0, Math.min(ins(n).length - 1, Math.trunc(num) || 0)); show(n, m.v ? 'input ' + m.v : 'off'); } break;
+    case 'counter': { const lo = w.length > 1 ? +w[0] : 0, hi = w.length > 1 ? +w[1] : +(w[0] ?? 127);
+      if (i === 0) { m.c = m.c === undefined || m.c >= hi ? lo : m.c + 1; out(0, m.c); } else if (i === 2) m.c = num - 1; break; }
+    case 'multislider': { const f = /^fetch\s+(\d+)/.exec(String(v)); if (!f) break; const st = m.s || (m.s = STEPS.slice()); m.cur = +f[1]; show(n, m.cur); send(n, 1, st[(m.cur - 1) % st.length] ?? 0, d); break; }
+    case 'makenote': { if (i === 1) { m.vel = num; break; } if (i === 2) { m.dur = num; break; } const vel = m.vel ?? +(w[0] ?? 100), dur = m.dur ?? +(w[1] ?? 120), p0 = Math.round(num);
+      send(n, 1, vel, d); out(0, p0); const t = setTimeout(() => { send(n, 1, 0, 0); send(n, 0, p0, 0); }, dur); timers.push(t); break; }
+    case 'unpack': { const parts = String(v).split(/\s+/); for (let k = parts.length - 1; k >= 0; k--) send(n, k, isNaN(+parts[k]) ? parts[k] : +parts[k], d); show(n, String(v)); break; }
+    case 'midiformat': if (i === 0) out(0, '144 ' + v); break;
+    case 'adsr~': if (i === 0) show(n, num > 0 ? 'attack ' + fmtN(num) : 'release'); break;
+    case 'message': { flash(n); const parts = n.syntax.replace(/\$1/g, v === 'bang' ? 0 : fmtN(v)).split(/\s+/).map((x) => (isNaN(+x) ? x : +x)); out(0, parts.length === 1 ? parts[0] : parts.join(' ')); break; }
     case 'pack': case 'pak': { const it = m.it || (m.it = (w.length ? w : ['0', '0']).map(Number)); it[i] = num; if (i === 0 || n.ref === 'pak') out(0, it.map(fmtN).join(' ')); break; }
     case 'gate': if (i === 0) { m.open = Math.trunc(num); show(n, m.open ? 'open ' + m.open : 'shut'); } else if (m.open) send(n, m.open - 1, v, d); break;
     case 'trigger': { const types = w.length ? w : ['b', 'b']; for (let k = types.length - 1; k >= 0; k--) send(n, k, types[k] === 'b' ? 'bang' : v, d); show(n, fmtN(v)); break; }
@@ -1083,7 +1224,7 @@ function recv(n, i, v, d) {
     default: show(n, typeof v === 'number' ? v : String(v));
   }
 }
-function stopSim() { timers.forEach(clearInterval); timers = []; mem.forEach((m) => { m.t = null; }); }
+function stopSim() { timers.forEach((t) => { clearInterval(t); clearTimeout(t); }); timers = []; mem.forEach((m) => { m.t = null; }); }
 function play(n, e, phase) {
   const m = mm(n), c = n.ref;
   if (phase === 'down') {
@@ -1091,15 +1232,22 @@ function play(n, e, phase) {
     if (c === 'toggle') recv(n, 0, 'bang', 0);
     else if (c === 'button' || c === 'message') recv(n, 0, 'bang', 0);
     else if (c === 'slider') { const w = toWorld(e); recv(n, 0, Math.round(127 * (1 - (w[1] - n.y - 16 - 4) / (H(n) - 8))), 0); }
+    if (c === 'multislider') { setStep(n, e); return true; }
     return ['slider', 'live.dial', 'number', 'flonum'].includes(c);
   }
   const dy = (m.y0 - e.clientY) / view.z;
+  if (c === 'multislider') return setStep(n, e);
   if (c === 'slider') { const w = toWorld(e); recv(n, 0, Math.round(127 * (1 - (w[1] - n.y - 16 - 4) / (H(n) - 8))), 0); }
   else if (c === 'live.dial') recv(n, 0, Math.round(Math.max(0, Math.min(127, m.v0 + dy))), 0);
   else if (c === 'number') recv(n, 0, Math.round(m.v0 + dy / 2), 0);
   else if (c === 'flonum') recv(n, 0, Math.round((m.v0 + dy / 100) * 1000) / 1000, 0);
 }
 
+function setStep(n, e) {
+  const m = mm(n), st = m.s || (m.s = STEPS.slice()), [wx, wy] = toWorld(e);
+  const k = Math.max(0, Math.min(st.length - 1, Math.floor((wx - n.x) / (W(n) / st.length))));
+  st[k] = Math.max(0, Math.min(1, 1 - (wy - n.y - 16) / H(n))); show(n, vals.get(n.id));
+}
 // ---------- touch ----------
 const pts = new Map();
 let lastTap = 0, pinch = null;
@@ -1188,6 +1336,7 @@ document.querySelector('.grab').onclick = closeSheet;
 const fixRow = (r) => r.fixes.map((f, j) => `<button class="fix" data-fix="${j}">${esc(f.label)}</button>`).join('');
 
 function openNode(n) {
+  if (n.device) return openDevice(n);
   const e = entryOf(n), ports = (list, dir) => list.map((pt, j) => `<li>${dir} ${j + 1}: ${esc(pt.label)} <span class="muted">· ${dir === 'in' ? inletKind(pt, j) : pt.domain}</span></li>`).join('');
   openSheet(`<h2>${esc(n.name)}</h2><p class="muted">${esc(e.cat)} · ${esc(e.maxclass)}${n.ref === 'idea' ? '' : ' · ' + esc(e.name)}</p><p>${esc(e.meaning)}</p>
     <h3>Name</h3><input id="fName" value="${esc(n.name)}">
@@ -1220,23 +1369,57 @@ function openEdge(k) {
   });
 }
 let addCat = 'All';
+const COMMON = ['number', 'flonum', 'toggle', 'button', 'slider', 'live.dial', 'message', 'metro', 'scale', 'line~', '*~', 'print'];
+const center = () => { const st = $('stage'); return [(st.clientWidth / 2 - view.x) / view.z - 30, (st.clientHeight / 3 - view.y) / view.z]; };
 function openAdd(q = '') {
   const cats = ['All', ...new Set(entries.map((e) => e.cat))];
   const ql = q.toLowerCase();
   const list = entries.filter((e) => (addCat === 'All' || e.cat === addCat) && (!ql || (e.name + ' ' + e.syntax + ' ' + e.meaning + ' ' + (AU[e.id] || '')).toLowerCase().includes(ql)));
-  openSheet(`<h2>Add a node</h2><input id="aQ" placeholder="Search: dial, filter, random, knob…" value="${esc(q)}" autocapitalize="off" autocorrect="off">
+  const devs = devices.filter((d) => !ql || (d.name + ' ' + d.desc + ' ' + d.kind).toLowerCase().includes(ql));
+  openSheet(`<h2>Add</h2><input id="aQ" placeholder="Search: filter, lfo, dial, random…" value="${esc(q)}" autocapitalize="off" autocorrect="off">
+    ${devs.length ? `<h3>Devices</h3><p class="muted">Max for Live building blocks. Add one as a single box, or unpacked into the patch inside it.</p>
+    <div class="list">${devs.map((d) => `<div class="item dev"><span><b>${esc(d.name)}</b> <span class="muted">· ${esc(d.kind)}</span></span><svg width="40" height="28" aria-hidden="true"><path d="${ICON[d.icon]}" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><small>${esc(d.desc)}</small>
+      <span class="row" style="grid-column:1/-1;margin:4px 0 0"><button data-box="${d.id}">As a box</button><button data-unpack="${d.id}">Unpacked</button></span></div>`).join('')}</div>` : ''}
+    ${ql ? '' : `<h3>Common boxes</h3><div class="chips">${COMMON.map((id) => `<button data-ref="${esc(id)}"><code>${esc(lib[id].syntax)}</code><span>${esc(lib[id].name)}</span></button>`).join('')}</div>`}
+    <h3>All objects</h3>
     <div class="cats">${cats.map((c) => `<button aria-pressed="${c === addCat}" data-cat="${esc(c)}">${esc(c)}</button>`).join('')}</div>
     <div class="list">${q ? `<button class="item" data-idea="1"><span>Idea: “${esc(q)}”</span><code>no object yet</code><small>A placeholder you can turn into a Max object later.</small></button>` : ''}
     ${list.map((e) => `<button class="item" data-ref="${esc(e.id)}"><span>${esc(e.name)}</span><code>${esc(e.syntax)}</code><small>${esc(e.meaning)}</small></button>`).join('')}</div>`, (b) => {
     const qi = b.querySelector('#aQ');
     qi.oninput = () => { const v = qi.value, pos = qi.selectionStart; openAdd(v); const n = $('aQ'); n.focus(); n.setSelectionRange(pos, pos); };
     b.querySelectorAll('[data-cat]').forEach((c) => { c.onclick = () => { addCat = c.dataset.cat; openAdd(qi.value); }; });
-    const place = () => { const st = $('stage'); return [(st.clientWidth / 2 - view.x) / view.z - 30, (st.clientHeight / 3 - view.y) / view.z]; };
-    b.querySelectorAll('[data-ref]').forEach((c) => { c.onclick = () => { const [x, y] = free(...place()); const n = add(c.dataset.ref, x, y); sel = { type: 'node', id: n.id }; closeSheet(); commit(`Added ${n.name}. Drag its bottom tab to wire it.`); }; });
-    b.querySelector('[data-idea]')?.addEventListener('click', () => { const [x, y] = free(...place()); const n = add('idea', x, y, qi.value.trim(), qi.value.trim()); n.ref = 'idea'; closeSheet(); commit('Idea added.'); });
+    b.querySelectorAll('[data-ref]').forEach((c) => { c.onclick = () => { const [x, y] = free(...center()); const n = add(c.dataset.ref, x, y); sel = { type: 'node', id: n.id }; closeSheet(); commit(`Added ${n.name}. Drag its bottom tab to wire it.`); }; });
+    b.querySelectorAll('[data-box]').forEach((c) => { c.onclick = () => { const d = devices.find((x) => x.id === c.dataset.box), [x, y] = free(...center());
+      const n = add('idea', x, y, d.name, 'device ' + d.name); n.device = d.id; n.desc = d.desc; closeSheet(); commit(`Added the ${d.name} device. Tap it to see inside or unpack it.`); }; });
+    b.querySelectorAll('[data-unpack]').forEach((c) => { c.onclick = () => { const d = devices.find((x) => x.id === c.dataset.unpack);
+      const x0 = state.nodes.length ? Math.max(...state.nodes.map((n) => n.x + W(n))) + 60 : 20, y0 = state.nodes.length ? Math.max(5, Math.min(...state.nodes.map((n) => n.y))) : 10;
+      placeDevice(d, x0, y0); closeSheet(); commit(`Unpacked ${d.name}: ${d.items.length} boxes.`); Object.assign(view, { x: 16 - x0 * view.z, y: 16 - y0 * view.z }); applyView(); }; });
+    b.querySelector('[data-idea]')?.addEventListener('click', () => { const [x, y] = free(...center()); add('idea', x, y, qi.value.trim(), qi.value.trim()); closeSheet(); commit('Idea added.'); });
   });
 }
-function free(x, y) { for (let k = 0; k < 30; k++) { if (!state.nodes.some((n) => Math.abs(n.x - x) < 70 && Math.abs(n.y - y) < 50)) break; y += 55; } return [Math.max(5, x), Math.max(5, y)]; }
+function placeDevice(d, x0, y0) {
+  const mx = Math.min(...d.items.map((it) => it[1])), my = Math.min(...d.items.map((it) => it[2]));
+  const made = d.items.map(([ref, x, y, name, syntax]) => add(ref, x0 + x - mx, y0 + y - my, name, syntax));
+  for (const [a, o, b, i] of d.links) state.edges.push({ a: made[a].id, o, b: made[b].id, i, on: true });
+  return made;
+}
+function openDevice(n) {
+  const d = devices.find((x) => x.id === n.device);
+  if (!d) return;
+  const inside = d.items.map(([ref, , , name, syntax]) => `<li><code>[${esc(syntax ?? lib[ref].syntax)}]</code> <span class="muted">${esc(name || lib[ref].name)}</span></li>`).join('');
+  openSheet(`<h2>${esc(n.name)}</h2><p class="muted">${esc(d.kind)} device · ${d.items.length} boxes inside</p><p>${esc(d.desc)}</p>
+    <div class="row"><button class="primary" id="dUnpack">Unpack into its patch</button></div>
+    <h3>Inside</h3><ul style="margin:4px 0;padding-left:18px;font-size:14px;line-height:1.7">${inside}</ul>
+    <div class="lane"><b>In a Max for Live device</b><span class="au">Start from a new Max ${esc(d.kind)} in Live, then build or paste this patch inside it. Exported as a box, it is only a comment: unpack it first.</span></div>
+    <div class="row"><button id="fDel">Delete</button></div>`, (b) => {
+    b.querySelector('#dUnpack').onclick = () => {
+      state.nodes = state.nodes.filter((x) => x !== n); state.edges = state.edges.filter((x) => x.a !== n.id && x.b !== n.id);
+      placeDevice(d, n.x, n.y); sel = null; closeSheet(); commit(`Unpacked ${d.name}. Undo packs it again.`);
+    };
+    b.querySelector('#fDel').onclick = () => { state.nodes = state.nodes.filter((x) => x !== n); state.edges = state.edges.filter((x) => x.a !== n.id && x.b !== n.id); sel = null; closeSheet(); commit('Deleted. Undo brings it back.'); };
+  });
+}
+function free(x, y, w = 150, h = 80) { for (let k = 0; k < 40; k++) { if (!state.nodes.some((n) => x < n.x + W(n) + 12 && n.x < x + w + 12 && y < n.y + 16 + H(n) + 12 && n.y < y + h + 12)) break; y += 30; } return [Math.max(5, x), Math.max(5, y)]; }
 function openModules() {
   openSheet(`<h2>Modules</h2><p class="muted">Ready-made patches from the Field lab. Loading one replaces this patch; Undo brings it back.</p>
     <div class="list">${recipes.map((r, k) => `<button class="item" data-r="${k}"><span>${esc(r.name)}</span><code>${r.items.length} nodes</code><small>${esc(r.desc)}</small></button>`).join('')}

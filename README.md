@@ -68,5 +68,6 @@ A phone-sized sketchbook for the same patches, published as a private Claude art
 - Play locks the patch: tap toggles and buttons, drag sliders, dials and numbers, and watch values move.
 - Export copies the Lab file (lab-state.json, opens in the desktop Lab via Import), the .maxpat, the v8 builder script or the message list. Import pastes a Lab file back in.
 - Each node also shows its nearest Audulus idea.
+- **+** adds common boxes, any object, or a device: Filter, Step sequencer, LFO, ADSR, Oscillator (with a wave viewer) and Utility. A device goes in as one box (tap it to unpack) or straight in as its patch. Devices live in `library.mjs` (`devices`), so the desktop Lab and tests share them; each builds with no errors or warnings.
 - Source: `tools/companion/`. `npm run companion` builds `dist/field-companion.html` with the Lab's own `library.mjs`, `rules.mjs` and `patch.mjs` inlined, so exports match the desktop Lab exactly. Republish that file to update the artifact.
 - Patches are kept in the phone's browser only. Export to keep or move one.

@@ -56,8 +56,8 @@ const measure = document.createElement('canvas').getContext('2d');
 measure.font = '12px ui-monospace, Menlo, "SF Mono", monospace';
 const cls = (n) => (n.ref === 'idea' ? 'idea' : entryOf(n).maxclass);
 const text = (n) => (n.ref === 'idea' ? n.syntax || n.name : n.syntax || entryOf(n).maxclass);
-const W = (n) => UI_SIZE[cls(n)]?.[0] ?? Math.max(cls(n) === 'comment' ? 40 : 60, Math.ceil(20 + measure.measureText(text(n)).width));
-const H = (n) => UI_SIZE[cls(n)]?.[1] ?? 22;
+const W = (n) => n.device ? 150 : UI_SIZE[cls(n)]?.[0] ?? Math.max(cls(n) === 'comment' ? 40 : 60, Math.ceil(20 + measure.measureText(text(n)).width));
+const H = (n) => n.device ? 58 : UI_SIZE[cls(n)]?.[1] ?? 22;
 const ins = (n) => entryOf(n).inputs, outs = (n) => entryOf(n).outputs;
 const portX = (n, j, c) => n.x + (c <= 1 ? 0 : (j * (W(n) - 10)) / (c - 1));
 const inPt = (n, i) => [portX(n, i, ins(n).length) + 5, n.y + 16];
@@ -68,8 +68,38 @@ const LEVEL_VAR = { good: 'var(--good)', maybe: 'var(--maybe)', bad: 'var(--bad)
 // ---------- faces ----------
 const vals = new Map(), mem = new Map();
 const svg = (w, h, inner) => `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true">${inner}</svg>`;
+const ICON = {
+  sine: 'M2 14 C8 0 12 0 16 14 S24 28 30 14 S38 0 38 6', saw: 'M2 22 L14 4 L14 22 L26 4 L26 22 L38 4',
+  steps: 'M3 24 V14 M9 24 V8 M15 24 V18 M21 24 V5 M27 24 V12 M33 24 V20', env: 'M2 24 L8 3 L14 11 L28 11 L38 24',
+  filter: 'M2 9 H22 C28 9 30 12 32 18 L36 26', fader: 'M20 3 V25 M13 16 H27',
+};
+function waveD(type, w, h, cycles = 2) {
+  const pts = [];
+  for (let x = 0; x <= w; x += 2) {
+    const t = (x / w) * cycles, f = t % 1;
+    let y = type === 'sine' ? Math.sin(2 * Math.PI * t) : type === 'saw' || type === 'ramp' ? 2 * f - 1 : type === 'square' ? (f < 0.5 ? 1 : -1) : type === 'triangle' ? 1 - 4 * Math.abs(f - 0.5)
+      : type === 'env' ? (() => { const u = x / w; return u < 0.12 ? -1 + 2 * u / 0.12 : u < 0.3 ? 1 - 0.8 * (u - 0.12) / 0.18 : u < 0.72 ? 0.2 : 0.2 - 1.2 * (u - 0.72) / 0.28; })() : 0;
+    pts.push(`${x} ${(h / 2 - y * (h / 2 - 8)).toFixed(1)}`);
+  }
+  return 'M' + pts.join(' L');
+}
+const WAVE = { 'cycle~': 'sine', 'saw~': 'saw', 'phasor~': 'ramp', 'rect~': 'square', 'tri~': 'triangle', 'adsr~': 'env' };
+function waveInto(n, inlet = 0, depth = 0) {
+  const e = state.edges.find((x) => x.b === n.id && x.i === inlet && x.on !== false), A = e && node(e.a);
+  if (!A || depth > 6) return null;
+  if (WAVE[A.ref]) return WAVE[A.ref];
+  if (A.ref === 'selector~') { const k = mem.get(A.id)?.v ?? +(words(A)[1] ?? 1); return k > 0 ? waveInto(A, k, depth + 1) : 'flat'; }
+  return waveInto(A, 0, depth + 1);
+}
+const STEPS = [0.2, 0.55, 0.35, 0.8, 0.6, 0.25, 0.7, 0.45];
 function face(n) {
   const c = cls(n), v = vals.get(n.id), [w, h] = UI_SIZE[c] || [0, 0];
+  if (n.device) { const d = devices.find((x) => x.id === n.device);
+    return svg(150, 58, `<text x="10" y="22" font-size="13" font-weight="650" fill="currentColor" font-family="system-ui,sans-serif">${esc(n.name)}</text><text x="10" y="40" font-size="10" fill="var(--ink2)" font-family="system-ui,sans-serif">${esc(d?.kind || 'Device')} · tap to unpack</text><g transform="translate(104 15)"><path d="${ICON[d?.icon] || ICON.fader}" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g>`); }
+  if (c === 'scope~') { const t = waveInto(n) || 'flat';
+    return svg(w, h, `<rect width="${w}" height="${h}" fill="var(--paper2)"/><line x1="0" y1="${h / 2}" x2="${w}" y2="${h / 2}" stroke="var(--rule)"/><path d="${waveD(t, w, h)}" fill="none" stroke="var(--accent)" stroke-width="1.6"/><text x="5" y="12" font-size="9" fill="var(--ink3)" font-family="system-ui,sans-serif">${t === 'flat' ? 'nothing in' : t}</text>`); }
+  if (c === 'multislider') { const m = mem.get(n.id) || {}, st = m.s || STEPS, bw = w / st.length;
+    return svg(w, h, st.map((x, k) => `<rect x="${k * bw + 1.5}" y="${(h - 4) * (1 - x) + 2}" width="${bw - 3}" height="${(h - 4) * x}" fill="${m.cur === k + 1 ? 'var(--accent)' : 'currentColor'}"/>`).join('')); }
   if (c === 'toggle') return svg(w, h, v ? '<path d="M6 6L18 18M18 6L6 18" stroke="currentColor" stroke-width="2"/>' : '<path d="M6 6L18 18M18 6L6 18" stroke="var(--rule)" stroke-width="1.5"/>');
   if (c === 'button') return svg(w, h, '<circle cx="12" cy="12" r="7.5" fill="none" stroke="currentColor" stroke-width="1.5"/>');
   if (c === 'slider') { const f = Math.max(0, Math.min(1, (v ?? 64) / 127)), y = 4 + (h - 8) * (1 - f);
@@ -100,11 +130,11 @@ function nodeHTML(n, ghost) {
     const sn = cd && drag?.snap && drag.snap.n.id === n.id && drag.snap.i === j;
     return `<i class="port ${dir} ${kind === 'cold' ? 'cold' : kind === 'signal' ? 'signal' : ''} ${cd ? 'cand-' + cd.level : ''} ${sn ? 'snap' : ''}" style="left:${portX(n, j, list.length) - n.x}px"></i>`;
   }).join('');
-  const v = vals.get(n.id), showVal = v !== undefined && !['number', 'flonum', 'live.dial', 'slider', 'toggle'].includes(c);
+  const v = vals.get(n.id), showVal = v !== undefined && !['number', 'flonum', 'live.dial', 'slider', 'toggle', 'scope~', 'multislider'].includes(c) && !n.device;
   const klass = ['node', ghost !== undefined ? 'ghost' : '', sel?.type === 'node' && sel.id === n.id ? 'sel' : '', n.on === false ? 'off' : ''].join(' ');
   return `<div class="${klass}" data-id="${ghost !== undefined ? '' : n.id}" ${ghost !== undefined ? `data-ghost="${ghost}"` : ''} style="left:${n.x}px;top:${n.y}px">`
     + `<span class="nm">${esc(ghost !== undefined ? '+ ' + n.why : n.name)}</span>`
-    + `<div class="box ${ui ? 'ui' : ''} ${c === 'message' ? 'msg' : ''} ${c === 'idea' || c === 'comment' ? 'idea' : ''}" style="width:${W(n)}px;height:${H(n)}px">`
+    + `<div class="box ${ui ? 'ui' : ''} ${c === 'message' ? 'msg' : ''} ${n.device ? 'dev' : c === 'idea' || c === 'comment' ? 'idea' : ''}" style="width:${W(n)}px;height:${H(n)}px">`
     + face(n) + portHTML(e.inputs, 'in') + portHTML(e.outputs, 'out') + (showVal ? `<span class="val">${esc(fmtN(v))}</span>` : '') + '</div></div>';
 }
 const curve = ([x1, y1], [x2, y2]) => { const d = Math.max(24, Math.abs(y2 - y1) / 2); return `M${x1} ${y1} C${x1} ${y1 + d} ${x2} ${y2 - d} ${x2} ${y2}`; };
@@ -229,7 +259,7 @@ const words = (n) => n.syntax.trim().split(/\s+/).slice(1);
 const isIntArgs = (a) => a.every((x) => !/[.]/.test(x));
 const mm = (n) => { if (!mem.has(n.id)) mem.set(n.id, {}); return mem.get(n.id); };
 let timers = [], drawQueued = false;
-function show(n, v) { vals.set(n.id, v); if (!drawQueued) { drawQueued = true; requestAnimationFrame(() => { drawQueued = false; render(); }); } }
+function show(n, v) { vals.set(n.id, v); if (!drawQueued) { drawQueued = true; setTimeout(() => { drawQueued = false; render(); }, 30); } }
 function flash(n) { const d = document.querySelector(`.node[data-id="${n.id}"]`); if (d) { d.classList.add('flash'); setTimeout(() => d.classList.remove('flash'), 90); } }
 function send(n, o, v, d = 0) {
   if (d > 80) return status('Stopped: the values ran in a loop.');
@@ -266,7 +296,16 @@ function recv(n, i, v, d) {
       if (on) { const ms = m.ms ?? +(w[0] || 5); send(n, 0, 'bang'); m.t = setInterval(() => send(n, 0, 'bang'), Math.max(1, ms)); timers.push(m.t); show(n, `on · ${Math.round(ms)} ms`); }
       else show(n, 'off');
       break; }
-    case 'message': { flash(n); const parts = n.syntax.split(/\s+/).map((x) => (isNaN(+x) ? x : +x)); out(0, parts.length === 1 ? parts[0] : parts.join(' ')); break; }
+    case 'selector~': if (i === 0) { m.v = Math.max(0, Math.min(ins(n).length - 1, Math.trunc(num) || 0)); show(n, m.v ? 'input ' + m.v : 'off'); } break;
+    case 'counter': { const lo = w.length > 1 ? +w[0] : 0, hi = w.length > 1 ? +w[1] : +(w[0] ?? 127);
+      if (i === 0) { m.c = m.c === undefined || m.c >= hi ? lo : m.c + 1; out(0, m.c); } else if (i === 2) m.c = num - 1; break; }
+    case 'multislider': { const f = /^fetch\s+(\d+)/.exec(String(v)); if (!f) break; const st = m.s || (m.s = STEPS.slice()); m.cur = +f[1]; show(n, m.cur); send(n, 1, st[(m.cur - 1) % st.length] ?? 0, d); break; }
+    case 'makenote': { if (i === 1) { m.vel = num; break; } if (i === 2) { m.dur = num; break; } const vel = m.vel ?? +(w[0] ?? 100), dur = m.dur ?? +(w[1] ?? 120), p0 = Math.round(num);
+      send(n, 1, vel, d); out(0, p0); const t = setTimeout(() => { send(n, 1, 0, 0); send(n, 0, p0, 0); }, dur); timers.push(t); break; }
+    case 'unpack': { const parts = String(v).split(/\s+/); for (let k = parts.length - 1; k >= 0; k--) send(n, k, isNaN(+parts[k]) ? parts[k] : +parts[k], d); show(n, String(v)); break; }
+    case 'midiformat': if (i === 0) out(0, '144 ' + v); break;
+    case 'adsr~': if (i === 0) show(n, num > 0 ? 'attack ' + fmtN(num) : 'release'); break;
+    case 'message': { flash(n); const parts = n.syntax.replace(/\$1/g, v === 'bang' ? 0 : fmtN(v)).split(/\s+/).map((x) => (isNaN(+x) ? x : +x)); out(0, parts.length === 1 ? parts[0] : parts.join(' ')); break; }
     case 'pack': case 'pak': { const it = m.it || (m.it = (w.length ? w : ['0', '0']).map(Number)); it[i] = num; if (i === 0 || n.ref === 'pak') out(0, it.map(fmtN).join(' ')); break; }
     case 'gate': if (i === 0) { m.open = Math.trunc(num); show(n, m.open ? 'open ' + m.open : 'shut'); } else if (m.open) send(n, m.open - 1, v, d); break;
     case 'trigger': { const types = w.length ? w : ['b', 'b']; for (let k = types.length - 1; k >= 0; k--) send(n, k, types[k] === 'b' ? 'bang' : v, d); show(n, fmtN(v)); break; }
@@ -274,7 +313,7 @@ function recv(n, i, v, d) {
     default: show(n, typeof v === 'number' ? v : String(v));
   }
 }
-function stopSim() { timers.forEach(clearInterval); timers = []; mem.forEach((m) => { m.t = null; }); }
+function stopSim() { timers.forEach((t) => { clearInterval(t); clearTimeout(t); }); timers = []; mem.forEach((m) => { m.t = null; }); }
 function play(n, e, phase) {
   const m = mm(n), c = n.ref;
   if (phase === 'down') {
@@ -282,15 +321,22 @@ function play(n, e, phase) {
     if (c === 'toggle') recv(n, 0, 'bang', 0);
     else if (c === 'button' || c === 'message') recv(n, 0, 'bang', 0);
     else if (c === 'slider') { const w = toWorld(e); recv(n, 0, Math.round(127 * (1 - (w[1] - n.y - 16 - 4) / (H(n) - 8))), 0); }
+    if (c === 'multislider') { setStep(n, e); return true; }
     return ['slider', 'live.dial', 'number', 'flonum'].includes(c);
   }
   const dy = (m.y0 - e.clientY) / view.z;
+  if (c === 'multislider') return setStep(n, e);
   if (c === 'slider') { const w = toWorld(e); recv(n, 0, Math.round(127 * (1 - (w[1] - n.y - 16 - 4) / (H(n) - 8))), 0); }
   else if (c === 'live.dial') recv(n, 0, Math.round(Math.max(0, Math.min(127, m.v0 + dy))), 0);
   else if (c === 'number') recv(n, 0, Math.round(m.v0 + dy / 2), 0);
   else if (c === 'flonum') recv(n, 0, Math.round((m.v0 + dy / 100) * 1000) / 1000, 0);
 }
 
+function setStep(n, e) {
+  const m = mm(n), st = m.s || (m.s = STEPS.slice()), [wx, wy] = toWorld(e);
+  const k = Math.max(0, Math.min(st.length - 1, Math.floor((wx - n.x) / (W(n) / st.length))));
+  st[k] = Math.max(0, Math.min(1, 1 - (wy - n.y - 16) / H(n))); show(n, vals.get(n.id));
+}
 // ---------- touch ----------
 const pts = new Map();
 let lastTap = 0, pinch = null;
@@ -379,6 +425,7 @@ document.querySelector('.grab').onclick = closeSheet;
 const fixRow = (r) => r.fixes.map((f, j) => `<button class="fix" data-fix="${j}">${esc(f.label)}</button>`).join('');
 
 function openNode(n) {
+  if (n.device) return openDevice(n);
   const e = entryOf(n), ports = (list, dir) => list.map((pt, j) => `<li>${dir} ${j + 1}: ${esc(pt.label)} <span class="muted">· ${dir === 'in' ? inletKind(pt, j) : pt.domain}</span></li>`).join('');
   openSheet(`<h2>${esc(n.name)}</h2><p class="muted">${esc(e.cat)} · ${esc(e.maxclass)}${n.ref === 'idea' ? '' : ' · ' + esc(e.name)}</p><p>${esc(e.meaning)}</p>
     <h3>Name</h3><input id="fName" value="${esc(n.name)}">
@@ -411,23 +458,57 @@ function openEdge(k) {
   });
 }
 let addCat = 'All';
+const COMMON = ['number', 'flonum', 'toggle', 'button', 'slider', 'live.dial', 'message', 'metro', 'scale', 'line~', '*~', 'print'];
+const center = () => { const st = $('stage'); return [(st.clientWidth / 2 - view.x) / view.z - 30, (st.clientHeight / 3 - view.y) / view.z]; };
 function openAdd(q = '') {
   const cats = ['All', ...new Set(entries.map((e) => e.cat))];
   const ql = q.toLowerCase();
   const list = entries.filter((e) => (addCat === 'All' || e.cat === addCat) && (!ql || (e.name + ' ' + e.syntax + ' ' + e.meaning + ' ' + (AU[e.id] || '')).toLowerCase().includes(ql)));
-  openSheet(`<h2>Add a node</h2><input id="aQ" placeholder="Search: dial, filter, random, knob…" value="${esc(q)}" autocapitalize="off" autocorrect="off">
+  const devs = devices.filter((d) => !ql || (d.name + ' ' + d.desc + ' ' + d.kind).toLowerCase().includes(ql));
+  openSheet(`<h2>Add</h2><input id="aQ" placeholder="Search: filter, lfo, dial, random…" value="${esc(q)}" autocapitalize="off" autocorrect="off">
+    ${devs.length ? `<h3>Devices</h3><p class="muted">Max for Live building blocks. Add one as a single box, or unpacked into the patch inside it.</p>
+    <div class="list">${devs.map((d) => `<div class="item dev"><span><b>${esc(d.name)}</b> <span class="muted">· ${esc(d.kind)}</span></span><svg width="40" height="28" aria-hidden="true"><path d="${ICON[d.icon]}" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><small>${esc(d.desc)}</small>
+      <span class="row" style="grid-column:1/-1;margin:4px 0 0"><button data-box="${d.id}">As a box</button><button data-unpack="${d.id}">Unpacked</button></span></div>`).join('')}</div>` : ''}
+    ${ql ? '' : `<h3>Common boxes</h3><div class="chips">${COMMON.map((id) => `<button data-ref="${esc(id)}"><code>${esc(lib[id].syntax)}</code><span>${esc(lib[id].name)}</span></button>`).join('')}</div>`}
+    <h3>All objects</h3>
     <div class="cats">${cats.map((c) => `<button aria-pressed="${c === addCat}" data-cat="${esc(c)}">${esc(c)}</button>`).join('')}</div>
     <div class="list">${q ? `<button class="item" data-idea="1"><span>Idea: “${esc(q)}”</span><code>no object yet</code><small>A placeholder you can turn into a Max object later.</small></button>` : ''}
     ${list.map((e) => `<button class="item" data-ref="${esc(e.id)}"><span>${esc(e.name)}</span><code>${esc(e.syntax)}</code><small>${esc(e.meaning)}</small></button>`).join('')}</div>`, (b) => {
     const qi = b.querySelector('#aQ');
     qi.oninput = () => { const v = qi.value, pos = qi.selectionStart; openAdd(v); const n = $('aQ'); n.focus(); n.setSelectionRange(pos, pos); };
     b.querySelectorAll('[data-cat]').forEach((c) => { c.onclick = () => { addCat = c.dataset.cat; openAdd(qi.value); }; });
-    const place = () => { const st = $('stage'); return [(st.clientWidth / 2 - view.x) / view.z - 30, (st.clientHeight / 3 - view.y) / view.z]; };
-    b.querySelectorAll('[data-ref]').forEach((c) => { c.onclick = () => { const [x, y] = free(...place()); const n = add(c.dataset.ref, x, y); sel = { type: 'node', id: n.id }; closeSheet(); commit(`Added ${n.name}. Drag its bottom tab to wire it.`); }; });
-    b.querySelector('[data-idea]')?.addEventListener('click', () => { const [x, y] = free(...place()); const n = add('idea', x, y, qi.value.trim(), qi.value.trim()); n.ref = 'idea'; closeSheet(); commit('Idea added.'); });
+    b.querySelectorAll('[data-ref]').forEach((c) => { c.onclick = () => { const [x, y] = free(...center()); const n = add(c.dataset.ref, x, y); sel = { type: 'node', id: n.id }; closeSheet(); commit(`Added ${n.name}. Drag its bottom tab to wire it.`); }; });
+    b.querySelectorAll('[data-box]').forEach((c) => { c.onclick = () => { const d = devices.find((x) => x.id === c.dataset.box), [x, y] = free(...center());
+      const n = add('idea', x, y, d.name, 'device ' + d.name); n.device = d.id; n.desc = d.desc; closeSheet(); commit(`Added the ${d.name} device. Tap it to see inside or unpack it.`); }; });
+    b.querySelectorAll('[data-unpack]').forEach((c) => { c.onclick = () => { const d = devices.find((x) => x.id === c.dataset.unpack);
+      const x0 = state.nodes.length ? Math.max(...state.nodes.map((n) => n.x + W(n))) + 60 : 20, y0 = state.nodes.length ? Math.max(5, Math.min(...state.nodes.map((n) => n.y))) : 10;
+      placeDevice(d, x0, y0); closeSheet(); commit(`Unpacked ${d.name}: ${d.items.length} boxes.`); Object.assign(view, { x: 16 - x0 * view.z, y: 16 - y0 * view.z }); applyView(); }; });
+    b.querySelector('[data-idea]')?.addEventListener('click', () => { const [x, y] = free(...center()); add('idea', x, y, qi.value.trim(), qi.value.trim()); closeSheet(); commit('Idea added.'); });
   });
 }
-function free(x, y) { for (let k = 0; k < 30; k++) { if (!state.nodes.some((n) => Math.abs(n.x - x) < 70 && Math.abs(n.y - y) < 50)) break; y += 55; } return [Math.max(5, x), Math.max(5, y)]; }
+function placeDevice(d, x0, y0) {
+  const mx = Math.min(...d.items.map((it) => it[1])), my = Math.min(...d.items.map((it) => it[2]));
+  const made = d.items.map(([ref, x, y, name, syntax]) => add(ref, x0 + x - mx, y0 + y - my, name, syntax));
+  for (const [a, o, b, i] of d.links) state.edges.push({ a: made[a].id, o, b: made[b].id, i, on: true });
+  return made;
+}
+function openDevice(n) {
+  const d = devices.find((x) => x.id === n.device);
+  if (!d) return;
+  const inside = d.items.map(([ref, , , name, syntax]) => `<li><code>[${esc(syntax ?? lib[ref].syntax)}]</code> <span class="muted">${esc(name || lib[ref].name)}</span></li>`).join('');
+  openSheet(`<h2>${esc(n.name)}</h2><p class="muted">${esc(d.kind)} device · ${d.items.length} boxes inside</p><p>${esc(d.desc)}</p>
+    <div class="row"><button class="primary" id="dUnpack">Unpack into its patch</button></div>
+    <h3>Inside</h3><ul style="margin:4px 0;padding-left:18px;font-size:14px;line-height:1.7">${inside}</ul>
+    <div class="lane"><b>In a Max for Live device</b><span class="au">Start from a new Max ${esc(d.kind)} in Live, then build or paste this patch inside it. Exported as a box, it is only a comment: unpack it first.</span></div>
+    <div class="row"><button id="fDel">Delete</button></div>`, (b) => {
+    b.querySelector('#dUnpack').onclick = () => {
+      state.nodes = state.nodes.filter((x) => x !== n); state.edges = state.edges.filter((x) => x.a !== n.id && x.b !== n.id);
+      placeDevice(d, n.x, n.y); sel = null; closeSheet(); commit(`Unpacked ${d.name}. Undo packs it again.`);
+    };
+    b.querySelector('#fDel').onclick = () => { state.nodes = state.nodes.filter((x) => x !== n); state.edges = state.edges.filter((x) => x.a !== n.id && x.b !== n.id); sel = null; closeSheet(); commit('Deleted. Undo brings it back.'); };
+  });
+}
+function free(x, y, w = 150, h = 80) { for (let k = 0; k < 40; k++) { if (!state.nodes.some((n) => x < n.x + W(n) + 12 && n.x < x + w + 12 && y < n.y + 16 + H(n) + 12 && n.y < y + h + 12)) break; y += 30; } return [Math.max(5, x), Math.max(5, y)]; }
 function openModules() {
   openSheet(`<h2>Modules</h2><p class="muted">Ready-made patches from the Field lab. Loading one replaces this patch; Undo brings it back.</p>
     <div class="list">${recipes.map((r, k) => `<button class="item" data-r="${k}"><span>${esc(r.name)}</span><code>${r.items.length} nodes</code><small>${esc(r.desc)}</small></button>`).join('')}

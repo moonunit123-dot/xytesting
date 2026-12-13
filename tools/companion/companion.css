@@ -87,3 +87,9 @@ pre{background:var(--paper);border:1px solid var(--rule);padding:10px;margin:6px
 .seg button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
 .au{font-size:14px;color:var(--ink2)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+.box.dev{background:var(--paper2);border:1px solid var(--ink2);border-radius:6px;padding:0;color:var(--ink)}
+#addBtn{font-size:24px;font-weight:600}
+.chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:6px}
+.chips button{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:0;padding:6px 10px;min-height:52px;text-align:left}
+.chips code{font:12px var(--mono)}.chips span{font-size:12px;color:var(--ink2)}
+.item.dev{cursor:default}

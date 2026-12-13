@@ -140,6 +140,14 @@ const NEXT = {
   '*~': [['plugout~', 'plugout~', 'send it to Live'], ['snapshot~', 'snapshot~ 50', 'watch the level']],
   'lores~': [['*~', '*~ 0.5', 'trim the level'], ['plugout~', 'plugout~', 'send it to Live']],
   udpreceive: [['route', 'route /xy', 'pick one address'], ['print', 'print OSC', 'log everything']],
+  'cycle~': [['scope~', 'scope~', 'watch the wave'], ['snapshot~', 'snapshot~ 50', 'read it as numbers']],
+  'phasor~': [['scope~', 'scope~', 'watch the ramp'], ['snapshot~', 'snapshot~ 50', 'read it as numbers']],
+  'selector~': [['scope~', 'scope~', 'watch the wave'], ['*~', '*~ 0.2', 'set the level']],
+  'adsr~': [['*~', '*~', 'shape a sound with it'], ['scope~', 'scope~', 'watch the envelope']],
+  counter: [['message', 'fetch $1', 'read that step'], ['number', 'number', 'see the count']],
+  multislider: [['scale', 'scale 0. 1. 48 72', 'turn steps into notes'], ['makenote', 'makenote 100 120', 'play it as a note']],
+  makenote: [['pack', 'pack 0 0', 'pitch and velocity together'], ['print', 'print NOTE', 'log it']],
+  midiparse: [['unpack', 'unpack 0 0', 'split pitch and velocity'], ['print', 'print MIDI', 'log it']],
   route: [['prepend', 'prepend xy', 'name it'], ['unpack', 'unpack f f', 'split the values']],
 };
 export function suggestNext(n, o) {

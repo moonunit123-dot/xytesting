@@ -276,10 +276,73 @@ E({ id: 'gen~', name: 'Custom DSP', key: 'N', cat: 'Scripts', maxclass: 'newobj'
   js: '// GenExpr, not JS: out1 = in1 * 0.5;',
   related: ['*~'] });
 
+
+// --- Sound sources and viewers (used by the devices below) ------------------
+E({ id: 'cycle~', name: 'Sine oscillator', key: 'N', cat: 'Sources', maxclass: 'newobj', syntax: 'cycle~ 220.',
+  meaning: 'A sine wave at the frequency you give it. Slow it right down and it is an LFO.', args: 'cycle~ <Hz>',
+  inputs: [p('frequency Hz', 'mixed'), p('phase 0 to 1', 'mixed')], outputs: [p('sine', 'signal')],
+  msg: { in: '220.', out: 'signal~' }, js: '// audio: stays a Max object (or write it in gen~)', related: ['phasor~', 'scope~'] });
+E({ id: 'phasor~', name: 'Ramp oscillator', key: 'N', cat: 'Sources', maxclass: 'newobj', syntax: 'phasor~ 1.',
+  meaning: 'A rising ramp from 0 to 1, over and over. The heartbeat of many LFOs and sequencers.', args: 'phasor~ <Hz>',
+  inputs: [p('frequency Hz', 'mixed'), p('phase 0 to 1', 'mixed')], outputs: [p('ramp 0 to 1', 'signal')],
+  msg: { in: '1.', out: 'signal~' }, js: '// audio: stays a Max object', related: ['cycle~'] });
+E({ id: 'saw~', name: 'Saw oscillator', key: 'N', cat: 'Sources', maxclass: 'newobj', syntax: 'saw~ 220.',
+  meaning: 'A bright sawtooth wave without aliasing.', args: 'saw~ <Hz>',
+  inputs: [p('frequency Hz', 'mixed')], outputs: [p('saw', 'signal')],
+  msg: { in: '220.', out: 'signal~' }, js: '// audio: stays a Max object', related: ['rect~', 'tri~'] });
+E({ id: 'rect~', name: 'Square oscillator', key: 'N', cat: 'Sources', maxclass: 'newobj', syntax: 'rect~ 220.',
+  meaning: 'A square (pulse) wave. The right inlet sets the pulse width.', args: 'rect~ <Hz> <width 0 to 1>',
+  inputs: [p('frequency Hz', 'mixed'), p('pulse width', 'mixed')], outputs: [p('square', 'signal')],
+  msg: { in: '220.', out: 'signal~' }, js: '// audio: stays a Max object', related: ['saw~', 'tri~'] });
+E({ id: 'tri~', name: 'Triangle oscillator', key: 'N', cat: 'Sources', maxclass: 'newobj', syntax: 'tri~ 220.',
+  meaning: 'A soft triangle wave.', args: 'tri~ <Hz>',
+  inputs: [p('frequency Hz', 'mixed'), p('slope', 'mixed')], outputs: [p('triangle', 'signal')],
+  msg: { in: '220.', out: 'signal~' }, js: '// audio: stays a Max object', related: ['saw~', 'rect~'] });
+E({ id: 'selector~', name: 'Pick one signal', key: 'N', cat: 'Sources', maxclass: 'newobj', syntax: 'selector~ 4 1',
+  meaning: 'Passes one of its signal inputs. 0 is silence; 1 is the first input.', args: 'selector~ <inputs> <starting choice>',
+  inputs: [p('choice'), p('input 1', 'signal'), p('input 2', 'signal')], outputs: [p('chosen', 'signal')],
+  msg: { in: '2', out: 'signal~' }, js: '// audio: stays a Max object', related: ['gate'] });
+E({ id: 'scope~', name: 'Wave viewer', key: 'N', cat: 'Sources', maxclass: 'scope~', syntax: 'scope~',
+  meaning: 'Draws the signal coming in, like an oscilloscope.', args: 'Inspector: buffer size, range.',
+  inputs: [p('signal', 'signal'), p('y signal', 'signal')], outputs: [],
+  msg: { in: 'signal~', out: '-' }, js: '// display only', related: ['cycle~'] });
+E({ id: 'adsr~', name: 'Envelope', key: 'N', cat: 'Sources', maxclass: 'newobj', syntax: 'adsr~ 10 200 0.6 400',
+  meaning: 'Attack, decay, sustain, release. A number above 0 starts it (its size sets the peak); 0 lets it go.', args: 'adsr~ <attack ms> <decay ms> <sustain 0 to 1> <release ms>',
+  inputs: [p('velocity: start / 0 releases', 'mixed'), p('attack ms (cold)'), p('decay ms (cold)'), p('sustain (cold)'), p('release ms (cold)')], outputs: [p('envelope', 'signal')],
+  msg: { in: '0.8 and 0', out: 'signal~' }, js: '// audio: stays a Max object', related: ['*~'] });
+// --- MIDI and sequencing ------------------------------------------------------
+E({ id: 'counter', name: 'Counter', key: 'N', cat: 'MIDI', maxclass: 'newobj', syntax: 'counter 1 8',
+  meaning: 'Counts up on each bang and wraps round. With two numbers they are the lowest and highest.', args: 'counter <min> <max>',
+  inputs: [p('bang'), p('direction (cold)'), p('reset to (cold)'), p('max (cold)')], outputs: [p('count'), p('underflow'), p('carry'), p('carry count')],
+  msg: { in: 'bang', out: '3' }, js: 'n = n >= max ? min : n + 1; outlet(0, n);', related: ['metro', 'multislider'] });
+E({ id: 'multislider', name: 'Step sliders', key: 'N', cat: 'MIDI', maxclass: 'multislider', syntax: 'multislider',
+  meaning: 'A row of sliders: here, one per step. "fetch 3" sends step 3 out of the right outlet.', args: 'Inspector: number of sliders, range.',
+  inputs: [p('list / fetch')], outputs: [p('all steps'), p('fetched step')],
+  msg: { in: 'fetch 3', out: '0.42 and 0.42' }, js: 'outlet(1, steps[n - 1]);', related: ['counter'] });
+E({ id: 'makenote', name: 'Note with length', key: 'N', cat: 'MIDI', maxclass: 'newobj', syntax: 'makenote 100 120',
+  meaning: 'Turns a pitch into a note-on, then a note-off after the length. Sends velocity first, then pitch.', args: 'makenote <velocity> <length ms>',
+  inputs: [p('pitch'), p('velocity (cold)'), p('length ms (cold)')], outputs: [p('pitch'), p('velocity')],
+  msg: { in: '60', out: '60 and 100' }, js: 'outlet(1, vel); outlet(0, pitch); // note-off later', related: ['midiformat'] });
+E({ id: 'midiformat', name: 'Notes to MIDI bytes', key: 'N', cat: 'MIDI', maxclass: 'newobj', syntax: 'midiformat',
+  meaning: 'Packs a "pitch velocity" list into raw MIDI for midiout.', args: '-',
+  inputs: [p('note: pitch velocity'), p('poly pressure'), p('control change'), p('program'), p('aftertouch'), p('pitch bend'), p('channel (cold)')], outputs: [p('MIDI bytes')],
+  msg: { in: '60 100', out: '144 60 100' }, js: 'outlet(0, [0x90, pitch, vel]);', related: ['midiout', 'midiparse'] });
+E({ id: 'midiout', name: 'MIDI out to Live', key: 'N', cat: 'MIDI', maxclass: 'newobj', syntax: 'midiout',
+  meaning: 'In a Max MIDI Effect or Instrument, sends MIDI on to the next device in Live.', args: '-',
+  inputs: [p('MIDI bytes')], outputs: [],
+  msg: { in: '144 60 100', out: '-' }, js: '// Max object', related: ['midiformat'] });
+E({ id: 'midiin', name: 'MIDI in from Live', key: 'N', cat: 'MIDI', maxclass: 'newobj', syntax: 'midiin',
+  meaning: 'MIDI arriving at the device from Live, one byte at a time.', args: '-',
+  inputs: [], outputs: [p('MIDI bytes')],
+  msg: { in: '-', out: '144 60 100' }, js: '// Max object', related: ['midiparse'] });
+E({ id: 'midiparse', name: 'MIDI bytes to notes', key: 'N', cat: 'MIDI', maxclass: 'newobj', syntax: 'midiparse',
+  meaning: 'Sorts raw MIDI into notes, controllers, bends and so on.', args: '-',
+  inputs: [p('MIDI bytes')], outputs: [p('note: pitch velocity'), p('poly pressure'), p('control change'), p('program'), p('aftertouch'), p('pitch bend'), p('channel'), p('other')],
+  msg: { in: '144 60 100', out: '60 100' }, js: 'if ((b0 & 0xF0) === 0x90) outlet(0, [b1, b2]);', related: ['midiin', 'unpack'] });
 export const lib = Object.fromEntries(entries.map((e) => [e.id, e]));
 
 // Default sizes of Max's UI objects [width, height], so the Lab draws them and Build places them alike.
-export const UI_SIZE = { toggle: [24, 24], button: [24, 24], slider: [20, 100], number: [50, 22], flonum: [56, 22], 'live.dial': [44, 48], v8ui: [64, 64] };
+export const UI_SIZE = { toggle: [24, 24], button: [24, 24], slider: [20, 100], number: [50, 22], flonum: [56, 22], 'live.dial': [44, 48], v8ui: [64, 64], 'scope~': [130, 80], multislider: [120, 60] };
 
 // Does this box send decimals? Used to warn when floats land in whole-number boxes.
 export const sendsFloat = (n) => {
@@ -298,6 +361,7 @@ const vary = {
   unpack: (a) => ({ outputs: (a.length ? a : ['0', '0']).map(() => p('item')) }),
   trigger: (a) => ({ outputs: (a.length ? a : ['b', 'b']).map((v, i, all) => p(`${TYPE[v] || v} (${ordinal(all.length - i)})`)) }),
   select: (a) => ({ inputs: a.length > 1 ? [p('value')] : [p('value'), p('match')], outputs: [...(a.length ? a : ['0']).map((v) => p(`bang on ${v}`)), p('no match')] }),
+  'selector~': (a) => ({ inputs: [p('choice'), ...Array.from({ length: Math.max(1, +a[0] || 1) }, (_, i) => p(`input ${i + 1}`, 'signal'))] }),
   route: (a) => ({ outputs: [...(a.length ? a : ['0']).map((v) => p(`${v}`)), p('no match')] }),
   gate: (a) => ({ outputs: Array.from({ length: Math.max(1, +a[0] || 1) }, (_, i) => p(`out ${i + 1}`)) }),
   expr: (a) => { const m = [...a.join(' ').matchAll(/\$[fis](\d+)/g)].map((x) => +x[1]); const n = Math.max(1, ...m); return { inputs: Array.from({ length: n }, (_, i) => p(`$${i + 1}${i ? ' (cold)' : ' (hot)'}`)) }; },
@@ -342,6 +406,30 @@ export const recipes = [
   { name: 'Smooth audio gain', desc: 'A signal ramp drives the gain. Audio travels separately.',
     items: [['flonum', 30, 30], ['pack', 30, 150, 'Gain and time', 'pack 0. 50'], ['line~', 30, 270], ['plugin~', 270, 150], ['*~', 270, 390, 'Gain stage', '*~'], ['plugout~', 270, 510]],
     links: [[0, 0, 1, 0], [1, 0, 2, 0], [2, 0, 4, 1], [3, 0, 4, 0], [4, 0, 5, 0]] },
+];
+
+
+// Devices: small Max for Live building blocks. Same format as recipes; the companion can drop one
+// in as a single device box or unpacked into this patch. `icon` picks the device box picture.
+export const devices = [
+  { id: 'filter', name: 'Filter', icon: 'filter', kind: 'Audio Effect', desc: 'Stereo low-pass with a cutoff dial and a short glide so it never clicks.',
+    items: [['plugin~', 30, 20, 'Audio in'], ['live.dial', 250, 10, 'Cutoff'], ['scale', 250, 95, 'Cutoff in Hz', 'scale 0 127 100. 8000.'], ['pack', 250, 170, 'Hz and glide', 'pack 0. 20'], ['line~', 250, 245, 'Cutoff glide', 'line~ 1000.'], ['lores~', 30, 330, 'Left filter', 'lores~ 1000. 0.5'], ['lores~', 250, 330, 'Right filter', 'lores~ 1000. 0.5'], ['plugout~', 130, 420, 'Audio out']],
+    links: [[0, 0, 5, 0], [0, 1, 6, 0], [1, 0, 2, 0], [2, 0, 3, 0], [3, 0, 4, 0], [4, 0, 5, 1], [4, 0, 6, 1], [5, 0, 7, 0], [6, 0, 7, 1]] },
+  { id: 'seq', name: 'Step sequencer', icon: 'steps', kind: 'MIDI Effect', desc: 'Eight steps: a clock counts 1 to 8, each step\'s slider picks a note from 48 to 72.',
+    items: [['toggle', 30, 10, 'Run'], ['metro', 30, 75, 'Step clock', 'metro 125'], ['counter', 30, 145, 'Step number', 'counter 1 8'], ['message', 30, 215, 'Read step', 'fetch $1'], ['multislider', 30, 285, 'Steps'], ['scale', 30, 395, 'Step to note', 'scale 0. 1. 48 72'], ['makenote', 30, 465, 'Note length', 'makenote 100 120'], ['pack', 30, 540, 'Pitch and velocity', 'pack 0 0'], ['midiformat', 30, 615], ['midiout', 30, 690]],
+    links: [[0, 0, 1, 0], [1, 0, 2, 0], [2, 0, 3, 0], [3, 0, 4, 0], [4, 1, 5, 0], [5, 0, 6, 0], [6, 1, 7, 1], [6, 0, 7, 0], [7, 0, 8, 0], [8, 0, 9, 0]] },
+  { id: 'lfo', name: 'LFO', icon: 'sine', kind: 'Audio Effect', desc: 'A slow sine you can watch, with its value as a number. Wire the number on to whatever it should move.',
+    items: [['live.dial', 30, 10, 'Rate'], ['scale', 30, 95, 'Rate in Hz', 'scale 0 127 0.05 10.'], ['cycle~', 30, 170, 'Slow sine', 'cycle~ 1.'], ['scope~', 30, 250, 'Watch it'], ['snapshot~', 250, 250, 'Read it', 'snapshot~ 50'], ['flonum', 250, 330, 'LFO value']],
+    links: [[0, 0, 1, 0], [1, 0, 2, 0], [2, 0, 3, 0], [2, 0, 4, 0], [4, 0, 5, 0]] },
+  { id: 'adsr', name: 'ADSR', icon: 'env', kind: 'Instrument', desc: 'Notes in from Live start an envelope that shapes a sine tone. Velocity sets the peak.',
+    items: [['midiin', 30, 10], ['midiparse', 30, 85], ['unpack', 30, 160, 'Pitch and velocity', 'unpack 0 0'], ['scale', 170, 235, 'Velocity 0 to 1', 'scale 0 127 0. 1.'], ['adsr~', 170, 310, 'Envelope', 'adsr~ 10 200 0.6 400'], ['cycle~', 400, 310, 'Tone', 'cycle~ 220.'], ['*~', 300, 400, 'Shape the tone', '*~'], ['plugout~', 300, 480, 'Audio out'], ['scope~', 30, 400, 'See the envelope']],
+    links: [[0, 0, 1, 0], [1, 0, 2, 0], [2, 1, 3, 0], [3, 0, 4, 0], [5, 0, 6, 0], [4, 0, 6, 1], [6, 0, 7, 0], [6, 0, 7, 1], [4, 0, 8, 0]] },
+  { id: 'osc', name: 'Oscillator', icon: 'saw', kind: 'Instrument', desc: 'Four wave shapes; the number picks one (1 sine, 2 saw, 3 square, 4 triangle) and the viewer shows it.',
+    items: [['number', 30, 10, 'Wave 1 to 4'], ['live.dial', 300, 10, 'Pitch'], ['scale', 300, 95, 'Pitch in Hz', 'scale 0 127 55. 880.'], ['cycle~', 30, 170, 'Sine', 'cycle~ 220.'], ['saw~', 140, 170, 'Saw', 'saw~ 220.'], ['rect~', 250, 170, 'Square', 'rect~ 220.'], ['tri~', 360, 170, 'Triangle', 'tri~ 220.'], ['selector~', 30, 250, 'Pick a wave', 'selector~ 4 1'], ['scope~', 30, 330, 'See the wave'], ['*~', 250, 330, 'Quieter', '*~ 0.2'], ['plugout~', 250, 410, 'Audio out']],
+    links: [[0, 0, 7, 0], [1, 0, 2, 0], [2, 0, 3, 0], [2, 0, 4, 0], [2, 0, 5, 0], [2, 0, 6, 0], [3, 0, 7, 1], [4, 0, 7, 2], [5, 0, 7, 3], [6, 0, 7, 4], [7, 0, 8, 0], [7, 0, 9, 0], [9, 0, 10, 0], [9, 0, 10, 1]] },
+  { id: 'utility', name: 'Utility', icon: 'fader', kind: 'Audio Effect', desc: 'Stereo gain with a smooth dial, like the first job of Live\'s Utility.',
+    items: [['plugin~', 30, 20, 'Audio in'], ['live.dial', 250, 10, 'Gain'], ['scale', 250, 95, 'Gain 0 to 1', 'scale 0 127 0. 1.'], ['pack', 250, 170, 'Gain and glide', 'pack 0. 20'], ['line~', 250, 245, 'Gain glide'], ['*~', 30, 330, 'Left gain', '*~'], ['*~', 180, 330, 'Right gain', '*~'], ['plugout~', 100, 420, 'Audio out']],
+    links: [[0, 0, 5, 0], [0, 1, 6, 0], [1, 0, 2, 0], [2, 0, 3, 0], [3, 0, 4, 0], [4, 0, 5, 1], [4, 0, 6, 1], [5, 0, 7, 0], [6, 0, 7, 1]] },
 ];
 
 // Turn a recipe into Lab state nodes/edges (used by the Lab and by tests).
