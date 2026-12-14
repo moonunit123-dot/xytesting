@@ -635,13 +635,12 @@ function openDevice(n) {
 function free(x, y, w = 150, h = 80) { for (let k = 0; k < 40; k++) { if (!state.nodes.some((n) => x < n.x + W(n) + 12 && n.x < x + w + 12 && y < n.y + 16 + H(n) + 12 && n.y < y + h + 12)) break; y += 30; } return [Math.max(5, x), Math.max(5, y)]; }
 function openModules() {
   openSheet(`<h2>Modules</h2><p class="muted">Ready-made patches from the Field lab. Loading one replaces this patch; Undo brings it back.</p>
-    <div class="list">${recipes.map((r, k) => `<button class="item" data-r="${k}"><span>${esc(r.name)}</span><code>${r.items.length} nodes</code><small>${esc(r.desc)}</small></button>`).join('')}
-    <button class="item" data-sample="1"><span>Sample: rate slider</span><code>6 nodes</code><small>A toggle-driven pulse with a slider for its rate, and a range to fix.</small></button>
-    <button class="item" data-blank="1"><span>Empty patch</span><code>0 nodes</code><small>Start from nothing.</small></button></div>`, (b) => {
+    <div class="list"><button class="item" data-blank="1"><span>Clear canvas</span><code>0 nodes</code><small>Start from nothing. Undo brings the old patch back.</small></button>${recipes.map((r, k) => `<button class="item" data-r="${k}"><span>${esc(r.name)}</span><code>${r.items.length} nodes</code><small>${esc(r.desc)}</small></button>`).join('')}
+    <button class="item" data-sample="1"><span>Sample: rate slider</span><code>6 nodes</code><small>A toggle-driven pulse with a slider for its rate, and a range to fix.</small></button></div>`, (b) => {
     const load = (s, msg) => { stopSim(); vals.clear(); mem.clear(); state = s; sel = null; armed = null; closeSheet(); commit(msg); fit(); };
     b.querySelectorAll('[data-r]').forEach((c) => { c.onclick = () => load(fromRecipe(recipes[+c.dataset.r]), 'Loaded ' + recipes[+c.dataset.r].name + '.'); });
     b.querySelector('[data-sample]').onclick = () => load(sample(), 'Loaded the sample.');
-    b.querySelector('[data-blank]').onclick = () => load(blank(), 'Empty patch.');
+    b.querySelector('[data-blank]').onclick = () => load(blank(), 'Canvas cleared. Undo brings it back.');
   });
 }
 function openCheck() {
