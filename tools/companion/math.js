@@ -26,36 +26,12 @@ const PRESETS = {
 let M;
 try { const saved = JSON.parse(localStorage.getItem(MKEY)); M = { ...structuredClone(MDEF), ...(saved || {}) }; M.xf = { ...MDEF.xf, ...(M.xf || {}) }; } catch { M = structuredClone(MDEF); }
 const saveM = () => { try { localStorage.setItem(MKEY, JSON.stringify(M)); } catch {} };
-const fl = (v) => (Number.isInteger(v) ? v + '.' : String(+v.toFixed(6)));
 const nice = (v) => { const a = Math.abs(v); return a >= 1000 ? Math.round(v).toLocaleString('en-AU') : a >= 10 ? String(Math.round(v * 10) / 10) : String(Math.round(v * 1000) / 1000); };
 
-// The whole rule set as one function of the input (0 to 100).
-function mapX(x, { cap = true } = {}) {
-  let u = x;
-  if (M.hold.on && x >= Math.min(M.hold.from, M.hold.to) && x <= Math.max(M.hold.from, M.hold.to)) u = Math.min(M.hold.from, M.hold.to);
-  let t = u / 100;
-  if (M.buffer.on) { const a = M.buffer.lo / 100, b = 1 - M.buffer.hi / 100; t = Math.max(0, Math.min(1, (t - a) / Math.max(1e-6, b - a))); }
-  if (M.curve.on && M.curve.exp > 0) t = Math.pow(t, M.curve.exp);
-  let y = M.scale.on ? M.scale.lo + t * (M.scale.hi - M.scale.lo) : t * 100;
-  if (M.steps.on && M.steps.size > 0) y = Math.round(y / M.steps.size) * M.steps.size;
-  if (cap && M.cap.on) y = Math.max(Math.min(M.cap.lo, M.cap.hi), Math.min(Math.max(M.cap.lo, M.cap.hi), y));
-  return y;
-}
+// The rule set itself lives in tools/lab/ranges.mjs, shared with the Lab and the tests.
+const mapX = (x, o) => mapRange(M, x, o);
 const outLo = () => (M.scale.on ? Math.min(M.scale.lo, M.scale.hi) : 0), outHi = () => (M.scale.on ? Math.max(M.scale.lo, M.scale.hi) : 100);
-// Input spans where each rule is in charge, for colouring the slider.
-function zones() {
-  const z = [];
-  if (M.buffer.on) { if (M.buffer.lo > 0) z.push(['buffer', 0, M.buffer.lo]); if (M.buffer.hi > 0) z.push(['buffer', 100 - M.buffer.hi, 100]); }
-  if (M.hold.on) z.push(['hold', Math.min(M.hold.from, M.hold.to), Math.max(M.hold.from, M.hold.to)]);
-  if (M.cap.on) { let s = null; for (let x = 0; x <= 100.001; x += 0.25) { const capped = mapX(x) !== mapX(x, { cap: false }); if (capped && s === null) s = x; if ((!capped || x > 99.9) && s !== null) { z.push(['cap', s, capped ? 100 : x]); s = null; } } }
-  return z;
-}
-function stepTicks() {
-  if (!M.steps.on) return [];
-  const t = []; let prev = mapX(0);
-  for (let x = 0.1; x <= 100; x += 0.1) { const v = mapX(x); if (v !== prev) { t.push(x); prev = v; } if (t.length > 80) return null; }
-  return t;
-}
+const zones = () => rangeZones(M), stepTicks = () => stepTicksOf(M);
 
 // ---------- drawing ----------
 const hatch = (id, col) => `<pattern id="${id}" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="${col}" opacity=".18"/><line x1="0" y1="0" x2="0" y2="6" stroke="${col}" stroke-width="2"/></pattern>`;
@@ -113,16 +89,7 @@ function glideTo(v) {
   if (ms <= 0) { shown = v; readout(); return; }
   glideTimer = setInterval(() => { const k = Math.min(1, (performance.now() - glideT0) / ms); shown = fromOut + (lastOut - fromOut) * k; readout(); if (k >= 1) clearInterval(glideTimer); }, 16);
 }
-function chain() {
-  const c = [['flonum', 'flonum', 'Input 0 to 100']];
-  c.push(M.buffer.on ? ['zmap', `zmap ${M.buffer.lo} ${100 - M.buffer.hi} 0. 1.`, 'Buffer'] : ['scale', 'scale 0. 100. 0. 1.', 'To 0 to 1']);
-  if (M.curve.on) c.push(['expr', `expr pow($f1, ${fl(M.curve.exp)})`, 'Curve']);
-  c.push(M.scale.on ? ['scale', `scale 0. 1. ${fl(M.scale.lo)} ${fl(M.scale.hi)}`, 'Output range'] : ['*', '* 100.', 'Back to 0 to 100']);
-  if (M.steps.on) c.push(['expr', `expr floor($f1 / ${fl(M.steps.size)} + 0.5) * ${fl(M.steps.size)}`, 'Steps']);
-  if (M.cap.on) c.push(['clip', `clip ${fl(Math.min(M.cap.lo, M.cap.hi))} ${fl(Math.max(M.cap.lo, M.cap.hi))}`, 'Cap']);
-  if (M.smooth.on) c.push(['pack', `pack 0. ${M.smooth.ms}`, 'Value and glide'], ['line~', 'line~', 'Smooth']);
-  return c;
-}
+const chain = () => rangeChain(M);
 function drawChain() {
   $('mChain').textContent = chain().map(([, s]) => `[${s}]`).join('\n  ↓\n') + (M.hold.on ? `\n\nHold ${M.hold.from} to ${M.hold.to}: no single Max box. Build it with [split ${M.hold.from} ${M.hold.to}] into a stored value; added as an idea.` : '');
 }
@@ -164,11 +131,12 @@ function initMath() {
   initXfade();
 }
 function showTab(t) {
-  const m = t === 'math', c = t === 'console', pt = !m && !c;
-  $('math').hidden = !m; $('console').hidden = !c; for (const id of ['stage', 'status']) $(id).hidden = !pt; document.querySelector('.bar').hidden = !pt;
+  const m = t === 'math', c = t === 'console', bk = t === 'book', pt = !m && !c && !bk;
+  $('math').hidden = !m; $('console').hidden = !c; if ($('book')) $('book').hidden = !bk;
+  for (const id of ['stage', 'status']) $(id).hidden = !pt; document.querySelector('.bar').hidden = !pt;
   $('title').hidden = !pt; $('checkBtn').hidden = !pt;
   document.querySelectorAll('.tabs button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.tab === t));
-  if (m) mathAll(); else if (c) consoleAll(); else render();
+  if (m) mathAll(); else if (c) consoleAll(); else if (bk) labCards(); else render();
 }
 document.querySelector('.tabs').onclick = (e) => { const b = e.target.closest('[data-tab]'); if (b) showTab(b.dataset.tab); };
 

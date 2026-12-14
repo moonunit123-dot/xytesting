@@ -32,20 +32,28 @@ const sample = () => {
   s.nodes[1].y = 270; s.nodes[2].y = 390; s.desc = 'Sample: a slider sets the pulse rate (its range needs fixing).';
   return s;
 };
-let state;
-try { const s = JSON.parse(localStorage.getItem(KEY)); state = s && validState(s) ? s : sample(); } catch { state = sample(); }
+// In the desktop Lab (IN_LAB) the patch lives in sessions/lab-state.json on the server: labBridge.js loads and saves it.
+let state = blank();
+if (!IN_LAB) try { const s = JSON.parse(localStorage.getItem(KEY)); state = s && validState(s) ? s : sample(); } catch { state = sample(); }
 let snapJSON = JSON.stringify(state);
-const hist = [];
-const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {} };
+const hist = [], fut = [];
+const persist = () => { if (IN_LAB) return labPush(); try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {} };
 function commit(msg) {
   const now = JSON.stringify(state);
-  if (now !== snapJSON) { hist.push(snapJSON); if (hist.length > 80) hist.shift(); snapJSON = now; }
+  if (now !== snapJSON) { hist.push(snapJSON); if (hist.length > 80) hist.shift(); snapJSON = now; fut.length = 0; }
   persist(); render(); if (msg) status(msg);
 }
 function undo() {
   if (!hist.length) return status('Nothing to undo.');
+  fut.push(JSON.stringify(state));
   state = JSON.parse(hist.pop()); snapJSON = JSON.stringify(state); stopSim();
   sel = null; armed = null; persist(); closeSheet(); render(); status('Undone.');
+}
+function redo() {
+  if (!fut.length) return status('Nothing to redo.');
+  hist.push(JSON.stringify(state));
+  state = JSON.parse(fut.pop()); snapJSON = JSON.stringify(state); stopSim();
+  sel = null; armed = null; persist(); closeSheet(); render(); status('Redone.');
 }
 const node = (id) => state.nodes.find((n) => n.id === id);
 let sel = null, armed = null, drag = null, locked = false;
@@ -119,6 +127,7 @@ function face(n) {
 // ---------- render ----------
 let cands = [];   // inlets rated for the wire being made: {n, i, level, reasons, pt}
 function render() {
+  if (IN_LAB) labRender();
   $('title').value = state.title || '';
   document.body.classList.toggle('lock', locked);
   const ghosts = armed ? ghostList() : [];
@@ -465,8 +474,8 @@ const end = (e) => {
   }
   if (d.type === 'armedIn') return wireTo(armed.a, armed.o, d.t.n.id, d.t.j);
   if (d.type === 'ghost') { const g = ghostList()[d.k]; if (!g) return; const a = armed; const m = add(g.ref, g.n.x, g.n.y, undefined, g.syntax); state.edges.push({ a: a.a, o: a.o, b: m.id, i: 0, on: true }); armed = null; cands = []; return commit(`Added [${g.syntax}] to ${g.why}.`); }
-  if (d.type === 'edge' && !d.moved) { sel = { type: 'edge', k: d.k }; armed = null; cands = []; render(); return openEdge(d.k); }
-  if (d.type === 'node') { if (d.moved) return commit(d.group ? `Moved ${d.group.length} boxes.` : undefined); sel = { type: 'node', id: d.n.id }; armed = null; cands = []; render(); return openNode(d.n); }
+  if (d.type === 'edge' && !d.moved) { sel = { type: 'edge', k: d.k }; armed = null; cands = []; render(); return IN_LAB ? labShow() : openEdge(d.k); }
+  if (d.type === 'node') { if (d.moved) return commit(d.group ? `Moved ${d.group.length} boxes.` : undefined); sel = { type: 'node', id: d.n.id }; armed = null; cands = []; render(); return IN_LAB && !d.n.device ? labShow() : openNode(d.n); }
   if (d.type === 'fnode') { if (d.moved) return commit(); sel = { type: 'node', id: d.n.id }; render(); return openFaceItem(d.n); }
   if (d.type === 'box' && d.moved) {
     const [x0, y0] = d.w0, [x1, y1] = d.cur, L = Math.min(x0, x1), R = Math.max(x0, x1), T = Math.min(y0, y1), B = Math.max(y0, y1);
@@ -585,12 +594,15 @@ function openEdge(k) {
   const x = state.edges[k], A = node(x.a), B = node(x.b), r = rateCable(state, A, x.o, B, x.i, { existing: true });
   const head = { good: '✓ Makes sense', maybe: '! Could work, check this', bad: '✕ Won\'t work' }[r.level];
   const tr = messageTrace({ ...state, edges: [x] })[0];
+  const rv = rangeView(traceInto(state, B, x.i));
   openSheet(`<h2>${esc(A.name)} → ${esc(B.name)}</h2><p class="muted">outlet ${x.o + 1} (${esc(outs(A)[x.o]?.label || '?')}) → inlet ${x.i + 1} (${esc(ins(B)[x.i]?.label || '?')})</p>
     <div class="verdict ${r.level}"><b>${head}</b>${r.reasons.map((s) => `<p>${esc(s)}</p>`).join('')}</div>
     ${r.fixes.length ? '<h3>Fixes</h3><div class="row">' + fixRow(r) + '</div>' : ''}
+    ${rv.html ? `<h3>Range along this wire</h3>${rv.html}` : ''}
     ${tr ? `<div class="lane"><b>Message on this wire</b><code>${esc(tr.message)}</code> <span class="muted">· ${esc(tr.hot || '')}</span></div>` : ''}
     <div class="row"><button id="eOff">${x.on === false ? 'Turn on' : 'Turn off'}</button><button id="eDel">Delete wire</button></div>`, (b) => {
     b.querySelectorAll('[data-fix]').forEach((f) => { f.onclick = () => { closeSheet(); applyFix(r.fixes[+f.dataset.fix], { a: x.a, o: x.o, b: x.b, i: x.i, k }); }; });
+    rv.bind(b);
     b.querySelector('#eOff').onclick = () => { x.on = x.on === false; closeSheet(); commit(); };
     b.querySelector('#eDel').onclick = () => { state.edges.splice(k, 1); sel = null; closeSheet(); commit('Wire deleted.'); };
   });
@@ -651,7 +663,7 @@ function openModules() {
   openSheet(`<h2>Modules</h2><p class="muted">Ready-made patches from the Field lab. Loading one replaces this patch; Undo brings it back.</p>
     <div class="list"><button class="item" data-blank="1"><span>Clear canvas</span><code>0 nodes</code><small>Start from nothing. Undo brings the old patch back.</small></button>${recipes.map((r, k) => `<button class="item" data-r="${k}"><span>${esc(r.name)}</span><code>${r.items.length} nodes</code><small>${esc(r.desc)}</small></button>`).join('')}
     <button class="item" data-sample="1"><span>Sample: rate slider</span><code>6 nodes</code><small>A toggle-driven pulse with a slider for its rate, and a range to fix.</small></button></div>`, (b) => {
-    const load = (s, msg) => { stopSim(); vals.clear(); mem.clear(); state = s; sel = null; armed = null; closeSheet(); commit(msg); fit(); };
+    const load = (s, msg) => { if (IN_LAB) { s.notes = state.notes || []; s.collection = state.collection || []; } stopSim(); vals.clear(); mem.clear(); state = s; sel = null; armed = null; closeSheet(); commit(msg); fit(); };
     b.querySelectorAll('[data-r]').forEach((c) => { c.onclick = () => load(fromRecipe(recipes[+c.dataset.r]), 'Loaded ' + recipes[+c.dataset.r].name + '.'); });
     b.querySelector('[data-sample]').onclick = () => load(sample(), 'Loaded the sample.');
     b.querySelector('[data-blank]').onclick = () => load(blank(), 'Canvas cleared. Undo brings it back.');
@@ -705,7 +717,7 @@ $('lockBtn').onclick = () => {
 };
 $('title').onchange = () => { state.title = $('title').value.trim() || 'Untitled patch'; commit('Renamed the patch.'); };
 document.addEventListener('keydown', (e) => {
-  if ((e.metaKey || e.ctrlKey) && e.key === 'z' && !e.target.closest('input,textarea')) { e.preventDefault(); undo(); }
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && !e.target.closest('input,textarea')) { e.preventDefault(); if (e.shiftKey) redo(); else undo(); }
   if (e.key === 'Escape') { closeSheet(); armed = null; cands = []; render(); }
   if ((e.key === 'Backspace' || e.key === 'Delete') && sel?.type === 'nodes' && !e.target.closest('input,textarea')) { e.preventDefault(); deleteSelected(); }
 });

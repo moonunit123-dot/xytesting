@@ -1,6 +1,6 @@
 # Later: desktop Field lab updates
 
-Logged 14 Dec 2026. Parked by Paddy: do these in the desktop Lab (`tools/lab/`) when he says go. The phone companion already has them.
+Logged 14 Dec 2026. **All done 15 Dec 2026** by making the Lab run the companion's canvas (one shared canvas; see the README). Items 1, 2 and 4 to 7 came with it; item 3 (ranges on wires) was built new for both. Kept below as the record.
 
 ## 1. Devices in the Lab (about 20 min)
 - Add a device picker beside Add: Filter, Step sequencer, LFO, ADSR, Oscillator, Utility (`devices` in `library.mjs`).

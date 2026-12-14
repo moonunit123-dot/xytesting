@@ -212,6 +212,10 @@ body.face .box.idea{border-color:transparent}
 #pIssues .issue span{flex:1}#pIssues button{min-height:32px;padding:0 10px;font-size:13px;flex:none}
 #pIssues .cline{border:0;background:none;color:var(--ink2);font:12px var(--mono);padding:0;min-height:0;text-decoration:underline}
 
+/* Ranges on wires */
+.rv{margin:6px 0 10px}.rvprobe{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--ink2)}.rvprobe input{flex:1;padding:0;border:0;background:none}
+.rvsvg{display:block;max-width:420px;color:var(--ink)}.rvl{font:11px var(--sans);fill:var(--ink2)}.rvn{font:10px var(--mono);fill:var(--ink3)}.rvp{font:10px var(--mono);fill:var(--accent)}
+
 </style>
 </head>
 <body>
@@ -1128,7 +1132,128 @@ function contextText(state) {
 
 return { nid, toMaxpat, checkPatch, toV8Builder, messageTrace, contextText };
 })();
+// ---- ranges.mjs (inlined from tools/lab) ----
+const { fl, mapRange, rangeZones, stepTicksOf, rangeChain, transferOf, traceInto, probeAt, canTrace } = (() => {
+// Range maths shared by the Lab, the phone companion and the tests.
+// Two parts: the Math tab's rule set (hold, buffer, curve, output range, steps, cap), and tracing a value
+// along the wires into an inlet, box by box, so each step can be drawn as a number line.
 
+
+
+const fl = (v) => (Number.isInteger(v) ? v + '.' : String(+v.toFixed(6)));
+
+// ---------- the Math tab's rule set, as a function of the input (0 to 100) ----------
+function mapRange(M, x, { cap = true } = {}) {
+  let u = x;
+  if (M.hold.on && x >= Math.min(M.hold.from, M.hold.to) && x <= Math.max(M.hold.from, M.hold.to)) u = Math.min(M.hold.from, M.hold.to);
+  let t = u / 100;
+  if (M.buffer.on) { const a = M.buffer.lo / 100, b = 1 - M.buffer.hi / 100; t = Math.max(0, Math.min(1, (t - a) / Math.max(1e-6, b - a))); }
+  if (M.curve.on && M.curve.exp > 0) t = Math.pow(t, M.curve.exp);
+  let y = M.scale.on ? M.scale.lo + t * (M.scale.hi - M.scale.lo) : t * 100;
+  if (M.steps.on && M.steps.size > 0) y = Math.round(y / M.steps.size) * M.steps.size;
+  if (cap && M.cap.on) y = Math.max(Math.min(M.cap.lo, M.cap.hi), Math.min(Math.max(M.cap.lo, M.cap.hi), y));
+  return y;
+}
+// Input spans where each rule is in charge, for colouring the slider.
+function rangeZones(M) {
+  const z = [];
+  if (M.buffer.on) { if (M.buffer.lo > 0) z.push(['buffer', 0, M.buffer.lo]); if (M.buffer.hi > 0) z.push(['buffer', 100 - M.buffer.hi, 100]); }
+  if (M.hold.on) z.push(['hold', Math.min(M.hold.from, M.hold.to), Math.max(M.hold.from, M.hold.to)]);
+  if (M.cap.on) {
+    let s = null;
+    for (let x = 0; x <= 100.001; x += 0.25) {
+      const capped = mapRange(M, x) !== mapRange(M, x, { cap: false });
+      if (capped && s === null) s = x;
+      if ((!capped || x > 99.9) && s !== null) { z.push(['cap', s, capped ? 100 : x]); s = null; }
+    }
+  }
+  return z;
+}
+// Inputs where the stepped output changes value (null when there are too many to draw).
+function stepTicksOf(M) {
+  if (!M.steps.on) return [];
+  const t = []; let prev = mapRange(M, 0);
+  for (let x = 0.1; x <= 100; x += 0.1) { const v = mapRange(M, x); if (v !== prev) { t.push(x); prev = v; } if (t.length > 80) return null; }
+  return t;
+}
+// The same rules as a chain of Max boxes: [ref, box text, label].
+function rangeChain(M) {
+  const c = [['flonum', 'flonum', 'Input 0 to 100']];
+  c.push(M.buffer.on ? ['zmap', `zmap ${M.buffer.lo} ${100 - M.buffer.hi} 0. 1.`, 'Buffer'] : ['scale', 'scale 0. 100. 0. 1.', 'To 0 to 1']);
+  if (M.curve.on) c.push(['expr', `expr pow($f1, ${fl(M.curve.exp)})`, 'Curve']);
+  c.push(M.scale.on ? ['scale', `scale 0. 1. ${fl(M.scale.lo)} ${fl(M.scale.hi)}`, 'Output range'] : ['*', '* 100.', 'Back to 0 to 100']);
+  if (M.steps.on) c.push(['expr', `expr floor($f1 / ${fl(M.steps.size)} + 0.5) * ${fl(M.steps.size)}`, 'Steps']);
+  if (M.cap.on) c.push(['clip', `clip ${fl(Math.min(M.cap.lo, M.cap.hi))} ${fl(Math.max(M.cap.lo, M.cap.hi))}`, 'Cap']);
+  if (M.smooth.on) c.push(['pack', `pack 0. ${M.smooth.ms}`, 'Value and glide'], ['line~', 'line~', 'Smooth']);
+  return c;
+}
+
+// ---------- tracing a value along the wires ----------
+const nums = (n) => n.syntax.trim().split(/\s+/).slice(1).map(Number);
+const clamp = (v, a, b) => Math.max(Math.min(a, b), Math.min(Math.max(a, b), v));
+// What a box does to a number arriving at its left inlet. null: we can't follow it through this box.
+function transferOf(n) {
+  const a = nums(n), whole = !sendsFloat(n), out = (v) => (whole ? Math.trunc(v) : v);
+  switch (n.ref) {
+    case 'scale': case 'zmap': {
+      if (a.length < 4 || !a.slice(0, 4).every(Number.isFinite)) return null;
+      const [i0, i1, o0, o1] = a;
+      return { kind: n.ref, fn: (v) => { let t = (v - i0) / (i1 - i0 || 1); if (n.ref === 'zmap') t = clamp(t, 0, 1); return out(o0 + t * (o1 - o0)); }, cut: n.ref === 'zmap' ? [i0, i1] : null, flips: (i1 - i0) * (o1 - o0) < 0, whole };
+    }
+    case 'clip': return a.length >= 2 && a.every(Number.isFinite) ? { kind: 'clip', fn: (v) => out(clamp(v, a[0], a[1])), cut: [a[0], a[1]], whole } : null;
+    case 'number': case 'int': return { kind: 'int', fn: Math.trunc, whole: true };
+    case 'flonum': case 'float': return { kind: 'float', fn: (v) => v, whole: false };
+    case '+': return Number.isFinite(a[0]) ? { kind: '+', fn: (v) => out(v + a[0]), whole } : null;
+    case '-': return Number.isFinite(a[0]) ? { kind: '-', fn: (v) => out(v - a[0]), whole } : null;
+    case '*': return Number.isFinite(a[0]) ? { kind: '*', fn: (v) => out(v * a[0]), flips: a[0] < 0, whole } : null;
+    case '/': return Number.isFinite(a[0]) && a[0] !== 0 ? { kind: '/', fn: (v) => out(v / a[0]), flips: a[0] < 0, whole } : null;
+    default: return null;
+  }
+}
+// Boxes a value starts from: a control with a known range.
+const ROOT_RANGE = { slider: [0, 127, true], pictslider: [0, 127, true], 'live.dial': [0, 127, false], toggle: [0, 1, true], multislider: [0, 1, false] };
+function rootRange(state, n, o) {
+  if (n.ref === 'live.dial' && o === 1) return [0, 1, false];
+  return ROOT_RANGE[n.ref] || outRange(state, n, o);
+}
+const extent = (fn, [lo, hi], steps = 240) => { let a = Infinity, b = -Infinity; for (let k = 0; k <= steps; k++) { const v = fn(lo + ((hi - lo) * k) / steps); if (v < a) a = v; if (v > b) b = v; } return [a, b]; };
+
+// Follows left-inlet wires upstream from inlet i of box `b` to the control the value starts at.
+// Returns { stages, inlet, reason } where stages run from the root down: each has the box, the range of
+// what it sends, whether it is whole numbers, and what it does to the probe value.
+function traceInto(state, b, i = 0) {
+  const byId = (id) => state.nodes.find((x) => x.id === id);
+  const feed = (n, inlet) => state.edges.find((e) => e.b === n.id && e.i === inlet && e.on !== false);
+  const up = []; let e = feed(b, i), guard = 0;
+  if (!e) return { stages: [], reason: 'Nothing is wired into this inlet.' };
+  while (e && guard++ < 12) {
+    const a = byId(e.a); if (!a) break;
+    const t = transferOf(a), r = rootRange(state, a, e.o);
+    up.unshift({ n: a, o: e.o, t });
+    if (!t || ROOT_RANGE[a.ref]) break;
+    const next = feed(a, 0); if (!next) break; e = next;
+  }
+  const root = up[0], rr = rootRange(state, root.n, root.o);
+  if (root.n.ref === 'button' || root.n.ref === 'metro' || root.n.ref === 'loadbang') return { stages: [], reason: `${root.n.name} sends a bang, not a number: there's no range to follow.` };
+  if (!rr) return { stages: [], reason: `Can't tell what range ${root.n.name} sends.` };
+  const stages = [{ n: root.n, kind: 'root', lo: rr[0], hi: rr[1], whole: !!rr[2], fn: (v) => v }];
+  for (const s of up.slice(1)) {
+    if (!s.t) { stages.push({ n: s.n, kind: 'unknown' }); break; }
+    const prev = stages[stages.length - 1], into = [prev.lo, prev.hi], f = (v) => s.t.fn(prev.fn(v));
+    const [lo, hi] = extent(f, [stages[0].lo, stages[0].hi]);
+    stages.push({ n: s.n, kind: s.t.kind, lo, hi, whole: s.t.whole, fn: f, flips: !!s.t.flips, cut: s.t.cut ? [Math.min(...s.t.cut), Math.max(...s.t.cut)] : null, into });
+  }
+  const want = inRange(b, i);
+  return { stages, inlet: { n: b, i, want: want ? { lo: want[0], hi: want[1], unit: want[2] } : null }, reason: stages.some((s) => s.kind === 'unknown') ? `The trace stops at ${stages.find((s) => s.kind === 'unknown').n.name}: Field can't follow a value through it.` : '' };
+}
+// The value at each stage for a probe at the root (root units).
+const probeAt = (trace, v) => trace.stages.filter((s) => s.fn).map((s) => s.fn(v));
+const canTrace = (n) => !!lib[n?.ref];
+
+return { fl, mapRange, rangeZones, stepTicksOf, rangeChain, transferOf, traceInto, probeAt, canTrace };
+})();
+
+const IN_LAB = false;
 // ---- Field companion: a phone-sized node patcher. Same state shape, rules and exports as the desktop Lab. ----
 const $ = (id) => document.getElementById(id);
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -1163,20 +1288,28 @@ const sample = () => {
   s.nodes[1].y = 270; s.nodes[2].y = 390; s.desc = 'Sample: a slider sets the pulse rate (its range needs fixing).';
   return s;
 };
-let state;
-try { const s = JSON.parse(localStorage.getItem(KEY)); state = s && validState(s) ? s : sample(); } catch { state = sample(); }
+// In the desktop Lab (IN_LAB) the patch lives in sessions/lab-state.json on the server: labBridge.js loads and saves it.
+let state = blank();
+if (!IN_LAB) try { const s = JSON.parse(localStorage.getItem(KEY)); state = s && validState(s) ? s : sample(); } catch { state = sample(); }
 let snapJSON = JSON.stringify(state);
-const hist = [];
-const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {} };
+const hist = [], fut = [];
+const persist = () => { if (IN_LAB) return labPush(); try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {} };
 function commit(msg) {
   const now = JSON.stringify(state);
-  if (now !== snapJSON) { hist.push(snapJSON); if (hist.length > 80) hist.shift(); snapJSON = now; }
+  if (now !== snapJSON) { hist.push(snapJSON); if (hist.length > 80) hist.shift(); snapJSON = now; fut.length = 0; }
   persist(); render(); if (msg) status(msg);
 }
 function undo() {
   if (!hist.length) return status('Nothing to undo.');
+  fut.push(JSON.stringify(state));
   state = JSON.parse(hist.pop()); snapJSON = JSON.stringify(state); stopSim();
   sel = null; armed = null; persist(); closeSheet(); render(); status('Undone.');
+}
+function redo() {
+  if (!fut.length) return status('Nothing to redo.');
+  hist.push(JSON.stringify(state));
+  state = JSON.parse(fut.pop()); snapJSON = JSON.stringify(state); stopSim();
+  sel = null; armed = null; persist(); closeSheet(); render(); status('Redone.');
 }
 const node = (id) => state.nodes.find((n) => n.id === id);
 let sel = null, armed = null, drag = null, locked = false;
@@ -1250,6 +1383,7 @@ function face(n) {
 // ---------- render ----------
 let cands = [];   // inlets rated for the wire being made: {n, i, level, reasons, pt}
 function render() {
+  if (IN_LAB) labRender();
   $('title').value = state.title || '';
   document.body.classList.toggle('lock', locked);
   const ghosts = armed ? ghostList() : [];
@@ -1596,8 +1730,8 @@ const end = (e) => {
   }
   if (d.type === 'armedIn') return wireTo(armed.a, armed.o, d.t.n.id, d.t.j);
   if (d.type === 'ghost') { const g = ghostList()[d.k]; if (!g) return; const a = armed; const m = add(g.ref, g.n.x, g.n.y, undefined, g.syntax); state.edges.push({ a: a.a, o: a.o, b: m.id, i: 0, on: true }); armed = null; cands = []; return commit(`Added [${g.syntax}] to ${g.why}.`); }
-  if (d.type === 'edge' && !d.moved) { sel = { type: 'edge', k: d.k }; armed = null; cands = []; render(); return openEdge(d.k); }
-  if (d.type === 'node') { if (d.moved) return commit(d.group ? `Moved ${d.group.length} boxes.` : undefined); sel = { type: 'node', id: d.n.id }; armed = null; cands = []; render(); return openNode(d.n); }
+  if (d.type === 'edge' && !d.moved) { sel = { type: 'edge', k: d.k }; armed = null; cands = []; render(); return IN_LAB ? labShow() : openEdge(d.k); }
+  if (d.type === 'node') { if (d.moved) return commit(d.group ? `Moved ${d.group.length} boxes.` : undefined); sel = { type: 'node', id: d.n.id }; armed = null; cands = []; render(); return IN_LAB && !d.n.device ? labShow() : openNode(d.n); }
   if (d.type === 'fnode') { if (d.moved) return commit(); sel = { type: 'node', id: d.n.id }; render(); return openFaceItem(d.n); }
   if (d.type === 'box' && d.moved) {
     const [x0, y0] = d.w0, [x1, y1] = d.cur, L = Math.min(x0, x1), R = Math.max(x0, x1), T = Math.min(y0, y1), B = Math.max(y0, y1);
@@ -1716,12 +1850,15 @@ function openEdge(k) {
   const x = state.edges[k], A = node(x.a), B = node(x.b), r = rateCable(state, A, x.o, B, x.i, { existing: true });
   const head = { good: '✓ Makes sense', maybe: '! Could work, check this', bad: '✕ Won\'t work' }[r.level];
   const tr = messageTrace({ ...state, edges: [x] })[0];
+  const rv = rangeView(traceInto(state, B, x.i));
   openSheet(`<h2>${esc(A.name)} → ${esc(B.name)}</h2><p class="muted">outlet ${x.o + 1} (${esc(outs(A)[x.o]?.label || '?')}) → inlet ${x.i + 1} (${esc(ins(B)[x.i]?.label || '?')})</p>
     <div class="verdict ${r.level}"><b>${head}</b>${r.reasons.map((s) => `<p>${esc(s)}</p>`).join('')}</div>
     ${r.fixes.length ? '<h3>Fixes</h3><div class="row">' + fixRow(r) + '</div>' : ''}
+    ${rv.html ? `<h3>Range along this wire</h3>${rv.html}` : ''}
     ${tr ? `<div class="lane"><b>Message on this wire</b><code>${esc(tr.message)}</code> <span class="muted">· ${esc(tr.hot || '')}</span></div>` : ''}
     <div class="row"><button id="eOff">${x.on === false ? 'Turn on' : 'Turn off'}</button><button id="eDel">Delete wire</button></div>`, (b) => {
     b.querySelectorAll('[data-fix]').forEach((f) => { f.onclick = () => { closeSheet(); applyFix(r.fixes[+f.dataset.fix], { a: x.a, o: x.o, b: x.b, i: x.i, k }); }; });
+    rv.bind(b);
     b.querySelector('#eOff').onclick = () => { x.on = x.on === false; closeSheet(); commit(); };
     b.querySelector('#eDel').onclick = () => { state.edges.splice(k, 1); sel = null; closeSheet(); commit('Wire deleted.'); };
   });
@@ -1782,7 +1919,7 @@ function openModules() {
   openSheet(`<h2>Modules</h2><p class="muted">Ready-made patches from the Field lab. Loading one replaces this patch; Undo brings it back.</p>
     <div class="list"><button class="item" data-blank="1"><span>Clear canvas</span><code>0 nodes</code><small>Start from nothing. Undo brings the old patch back.</small></button>${recipes.map((r, k) => `<button class="item" data-r="${k}"><span>${esc(r.name)}</span><code>${r.items.length} nodes</code><small>${esc(r.desc)}</small></button>`).join('')}
     <button class="item" data-sample="1"><span>Sample: rate slider</span><code>6 nodes</code><small>A toggle-driven pulse with a slider for its rate, and a range to fix.</small></button></div>`, (b) => {
-    const load = (s, msg) => { stopSim(); vals.clear(); mem.clear(); state = s; sel = null; armed = null; closeSheet(); commit(msg); fit(); };
+    const load = (s, msg) => { if (IN_LAB) { s.notes = state.notes || []; s.collection = state.collection || []; } stopSim(); vals.clear(); mem.clear(); state = s; sel = null; armed = null; closeSheet(); commit(msg); fit(); };
     b.querySelectorAll('[data-r]').forEach((c) => { c.onclick = () => load(fromRecipe(recipes[+c.dataset.r]), 'Loaded ' + recipes[+c.dataset.r].name + '.'); });
     b.querySelector('[data-sample]').onclick = () => load(sample(), 'Loaded the sample.');
     b.querySelector('[data-blank]').onclick = () => load(blank(), 'Canvas cleared. Undo brings it back.');
@@ -1836,7 +1973,7 @@ $('lockBtn').onclick = () => {
 };
 $('title').onchange = () => { state.title = $('title').value.trim() || 'Untitled patch'; commit('Renamed the patch.'); };
 document.addEventListener('keydown', (e) => {
-  if ((e.metaKey || e.ctrlKey) && e.key === 'z' && !e.target.closest('input,textarea')) { e.preventDefault(); undo(); }
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && !e.target.closest('input,textarea')) { e.preventDefault(); if (e.shiftKey) redo(); else undo(); }
   if (e.key === 'Escape') { closeSheet(); armed = null; cands = []; render(); }
   if ((e.key === 'Backspace' || e.key === 'Delete') && sel?.type === 'nodes' && !e.target.closest('input,textarea')) { e.preventDefault(); deleteSelected(); }
 });
@@ -1851,6 +1988,66 @@ const ro = new ResizeObserver(() => (touched ? applyView() : fit())); ro.observe
 
 render(); fit();
 status(state.desc || 'Ready.');
+
+// ---------- Ranges on wires: what a value does on its way into an inlet, one number line per box ----------
+// The maths is traceInto() in tools/lab/ranges.mjs. This draws it: each box's range as a line, thin guides
+// from one line to the next (they cross where a range flips), hatching where a clip or zmap cuts values off,
+// ticks for whole numbers, the inlet's useful range as a green band, and a probe you can drag.
+const RV_W = 320, RV_ROW = 50;
+const rvNice = (v) => { const a = Math.abs(v); return !Number.isFinite(v) ? '?' : a >= 1000 ? Math.round(v).toLocaleString('en-AU') : a >= 10 ? String(Math.round(v * 10) / 10) : String(Math.round(v * 1000) / 1000); };
+function rvRows(trace) {
+  const rows = trace.stages.filter((s) => s.fn).map((s) => {
+    let lo = s.lo, hi = s.hi;
+    if (s.cut && s.into) { lo = Math.min(lo, s.into[0]); hi = Math.max(hi, s.into[1]); }
+    return { s, lo, hi };
+  });
+  const w = trace.inlet?.want, last = trace.stages.filter((s) => s.fn).pop();
+  if (w && last) rows.push({ inlet: true, s: last, lo: Math.min(last.lo, w.lo), hi: Math.max(last.hi, w.hi), want: w });
+  for (const r of rows) { if (r.hi - r.lo < 1e-9) { r.lo -= 1; r.hi += 1; } const pad = (r.hi - r.lo) * 0.04; r.lo -= pad; r.hi += pad; }
+  return rows;
+}
+const rvX = (r, v) => 14 + ((v - r.lo) / (r.hi - r.lo)) * (RV_W - 28);
+function rangeSVG(trace, v) {
+  const rows = rvRows(trace), H = rows.length * RV_ROW + 6, root = trace.stages[0];
+  let h = `<defs><pattern id="rvH" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="5" stroke="var(--cap)" stroke-width="2"/></pattern></defs>`;
+  const probe = [];
+  rows.forEach((r, k) => {
+    const y = k * RV_ROW + 30, s = r.s, n = s.n;
+    const label = r.inlet ? `into ${trace.inlet.n.name}, inlet ${trace.inlet.i + 1}${r.want.unit ? ' (' + r.want.unit + ')' : ''}` : `${n.name} · [${n.syntax || n.ref}]`;
+    h += `<text x="14" y="${y - 12}" class="rvl">${esc(label)}</text>`;
+    if (r.inlet) {
+      h += `<rect x="${rvX(r, r.want.lo)}" y="${y - 5}" width="${Math.max(1, rvX(r, r.want.hi) - rvX(r, r.want.lo))}" height="10" fill="var(--good)" opacity=".28"/>`;
+      if (s.lo < r.want.lo) h += `<rect x="${rvX(r, s.lo)}" y="${y - 2}" width="${rvX(r, Math.min(s.hi, r.want.lo)) - rvX(r, s.lo)}" height="4" fill="var(--bad)"/>`;
+      if (s.hi > r.want.hi) h += `<rect x="${rvX(r, Math.max(s.lo, r.want.hi))}" y="${y - 2}" width="${rvX(r, s.hi) - rvX(r, Math.max(s.lo, r.want.hi))}" height="4" fill="var(--bad)"/>`;
+    }
+    if (!r.inlet && s.cut && s.into) {
+      if (s.into[0] < s.cut[0]) h += `<rect x="${rvX(r, s.into[0])}" y="${y - 6}" width="${rvX(r, s.cut[0]) - rvX(r, s.into[0])}" height="12" fill="url(#rvH)"/>`;
+      if (s.into[1] > s.cut[1]) h += `<rect x="${rvX(r, s.cut[1])}" y="${y - 6}" width="${rvX(r, s.into[1]) - rvX(r, s.cut[1])}" height="12" fill="url(#rvH)"/>`;
+    }
+    h += `<line x1="14" y1="${y}" x2="${RV_W - 14}" y2="${y}" stroke="var(--rule)"/>`;
+    h += `<line x1="${rvX(r, s.lo)}" y1="${y}" x2="${rvX(r, s.hi)}" y2="${y}" stroke="currentColor" stroke-width="2.5"/>`;
+    if (s.whole && Math.abs(s.hi - s.lo) <= 40) for (let t = Math.ceil(Math.min(s.lo, s.hi)); t <= Math.max(s.lo, s.hi); t++) h += `<line x1="${rvX(r, t)}" y1="${y - 4}" x2="${rvX(r, t)}" y2="${y + 4}" stroke="var(--steps)"/>`;
+    h += `<text x="${rvX(r, s.lo)}" y="${y + 15}" text-anchor="middle" class="rvn">${rvNice(s.lo)}</text><text x="${rvX(r, s.hi)}" y="${y + 15}" text-anchor="middle" class="rvn">${rvNice(s.hi)}</text>`;
+    // guides from the previous line: where the root's two ends land here (they cross on a flip)
+    if (k > 0 && !r.inlet) {
+      const p = rows[k - 1], py = y - RV_ROW, ps = p.s;
+      for (const e of [root.lo, root.hi]) h += `<line x1="${rvX(p, ps.fn(e))}" y1="${py + 4}" x2="${rvX(r, s.fn(e))}" y2="${y - 4}" stroke="var(--ink3)" stroke-dasharray="2 3"/>`;
+      if (s.flips) h += `<text x="${RV_W - 14}" y="${y - 12}" text-anchor="end" class="rvl" fill="var(--maybe)">flips</text>`;
+    }
+    probe.push([rvX(r, s.fn(v)), y, s.fn(v)]);
+  });
+  h += `<polyline points="${probe.map(([x, y]) => `${x.toFixed(1)},${y}`).join(' ')}" fill="none" stroke="var(--accent)" stroke-width="1.5"/>`;
+  for (const [x, y, val] of probe) h += `<circle cx="${x}" cy="${y}" r="4" fill="var(--accent)"/><text x="${x}" y="${y - 6}" text-anchor="middle" class="rvp">${rvNice(val)}</text>`;
+  return `<svg class="rvsvg" viewBox="0 0 ${RV_W} ${H}" width="100%" role="img" aria-label="How the value changes on its way in">${h}</svg>`;
+}
+// HTML for a wire or inlet, plus a bind(container) to hook up the probe.
+function rangeView(trace) {
+  if (!trace.stages.length) return { html: `<p class="muted">${esc(trace.reason)}</p>`, bind: () => {} };
+  const root = trace.stages[0], v0 = (root.lo + root.hi) / 2, step = root.whole ? 1 : (root.hi - root.lo) / 200 || 0.01;
+  const html = `<div class="rv"><label class="rvprobe">Probe <b>${esc(root.n.name)}</b> <input type="range" min="${root.lo}" max="${root.hi}" step="${step}" value="${root.whole ? Math.round(v0) : v0}"></label>
+    <div class="rvpic">${rangeSVG(trace, root.whole ? Math.round(v0) : v0)}</div>${trace.reason ? `<p class="muted">${esc(trace.reason)}</p>` : ''}</div>`;
+  return { html, bind: (c) => { const inp = c.querySelector('.rvprobe input'); if (inp) inp.oninput = () => { c.querySelector('.rvpic').innerHTML = rangeSVG(trace, +inp.value); }; } };
+}
 
 // ---------- sound in Play mode ----------
 // The browser's own audio engine (native code on its own thread) makes the waves. This file only builds
@@ -1981,36 +2178,12 @@ const PRESETS = {
 let M;
 try { const saved = JSON.parse(localStorage.getItem(MKEY)); M = { ...structuredClone(MDEF), ...(saved || {}) }; M.xf = { ...MDEF.xf, ...(M.xf || {}) }; } catch { M = structuredClone(MDEF); }
 const saveM = () => { try { localStorage.setItem(MKEY, JSON.stringify(M)); } catch {} };
-const fl = (v) => (Number.isInteger(v) ? v + '.' : String(+v.toFixed(6)));
 const nice = (v) => { const a = Math.abs(v); return a >= 1000 ? Math.round(v).toLocaleString('en-AU') : a >= 10 ? String(Math.round(v * 10) / 10) : String(Math.round(v * 1000) / 1000); };
 
-// The whole rule set as one function of the input (0 to 100).
-function mapX(x, { cap = true } = {}) {
-  let u = x;
-  if (M.hold.on && x >= Math.min(M.hold.from, M.hold.to) && x <= Math.max(M.hold.from, M.hold.to)) u = Math.min(M.hold.from, M.hold.to);
-  let t = u / 100;
-  if (M.buffer.on) { const a = M.buffer.lo / 100, b = 1 - M.buffer.hi / 100; t = Math.max(0, Math.min(1, (t - a) / Math.max(1e-6, b - a))); }
-  if (M.curve.on && M.curve.exp > 0) t = Math.pow(t, M.curve.exp);
-  let y = M.scale.on ? M.scale.lo + t * (M.scale.hi - M.scale.lo) : t * 100;
-  if (M.steps.on && M.steps.size > 0) y = Math.round(y / M.steps.size) * M.steps.size;
-  if (cap && M.cap.on) y = Math.max(Math.min(M.cap.lo, M.cap.hi), Math.min(Math.max(M.cap.lo, M.cap.hi), y));
-  return y;
-}
+// The rule set itself lives in tools/lab/ranges.mjs, shared with the Lab and the tests.
+const mapX = (x, o) => mapRange(M, x, o);
 const outLo = () => (M.scale.on ? Math.min(M.scale.lo, M.scale.hi) : 0), outHi = () => (M.scale.on ? Math.max(M.scale.lo, M.scale.hi) : 100);
-// Input spans where each rule is in charge, for colouring the slider.
-function zones() {
-  const z = [];
-  if (M.buffer.on) { if (M.buffer.lo > 0) z.push(['buffer', 0, M.buffer.lo]); if (M.buffer.hi > 0) z.push(['buffer', 100 - M.buffer.hi, 100]); }
-  if (M.hold.on) z.push(['hold', Math.min(M.hold.from, M.hold.to), Math.max(M.hold.from, M.hold.to)]);
-  if (M.cap.on) { let s = null; for (let x = 0; x <= 100.001; x += 0.25) { const capped = mapX(x) !== mapX(x, { cap: false }); if (capped && s === null) s = x; if ((!capped || x > 99.9) && s !== null) { z.push(['cap', s, capped ? 100 : x]); s = null; } } }
-  return z;
-}
-function stepTicks() {
-  if (!M.steps.on) return [];
-  const t = []; let prev = mapX(0);
-  for (let x = 0.1; x <= 100; x += 0.1) { const v = mapX(x); if (v !== prev) { t.push(x); prev = v; } if (t.length > 80) return null; }
-  return t;
-}
+const zones = () => rangeZones(M), stepTicks = () => stepTicksOf(M);
 
 // ---------- drawing ----------
 const hatch = (id, col) => `<pattern id="${id}" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="${col}" opacity=".18"/><line x1="0" y1="0" x2="0" y2="6" stroke="${col}" stroke-width="2"/></pattern>`;
@@ -2068,16 +2241,7 @@ function glideTo(v) {
   if (ms <= 0) { shown = v; readout(); return; }
   glideTimer = setInterval(() => { const k = Math.min(1, (performance.now() - glideT0) / ms); shown = fromOut + (lastOut - fromOut) * k; readout(); if (k >= 1) clearInterval(glideTimer); }, 16);
 }
-function chain() {
-  const c = [['flonum', 'flonum', 'Input 0 to 100']];
-  c.push(M.buffer.on ? ['zmap', `zmap ${M.buffer.lo} ${100 - M.buffer.hi} 0. 1.`, 'Buffer'] : ['scale', 'scale 0. 100. 0. 1.', 'To 0 to 1']);
-  if (M.curve.on) c.push(['expr', `expr pow($f1, ${fl(M.curve.exp)})`, 'Curve']);
-  c.push(M.scale.on ? ['scale', `scale 0. 1. ${fl(M.scale.lo)} ${fl(M.scale.hi)}`, 'Output range'] : ['*', '* 100.', 'Back to 0 to 100']);
-  if (M.steps.on) c.push(['expr', `expr floor($f1 / ${fl(M.steps.size)} + 0.5) * ${fl(M.steps.size)}`, 'Steps']);
-  if (M.cap.on) c.push(['clip', `clip ${fl(Math.min(M.cap.lo, M.cap.hi))} ${fl(Math.max(M.cap.lo, M.cap.hi))}`, 'Cap']);
-  if (M.smooth.on) c.push(['pack', `pack 0. ${M.smooth.ms}`, 'Value and glide'], ['line~', 'line~', 'Smooth']);
-  return c;
-}
+const chain = () => rangeChain(M);
 function drawChain() {
   $('mChain').textContent = chain().map(([, s]) => `[${s}]`).join('\n  ↓\n') + (M.hold.on ? `\n\nHold ${M.hold.from} to ${M.hold.to}: no single Max box. Build it with [split ${M.hold.from} ${M.hold.to}] into a stored value; added as an idea.` : '');
 }
@@ -2119,11 +2283,12 @@ function initMath() {
   initXfade();
 }
 function showTab(t) {
-  const m = t === 'math', c = t === 'console', pt = !m && !c;
-  $('math').hidden = !m; $('console').hidden = !c; for (const id of ['stage', 'status']) $(id).hidden = !pt; document.querySelector('.bar').hidden = !pt;
+  const m = t === 'math', c = t === 'console', bk = t === 'book', pt = !m && !c && !bk;
+  $('math').hidden = !m; $('console').hidden = !c; if ($('book')) $('book').hidden = !bk;
+  for (const id of ['stage', 'status']) $(id).hidden = !pt; document.querySelector('.bar').hidden = !pt;
   $('title').hidden = !pt; $('checkBtn').hidden = !pt;
   document.querySelectorAll('.tabs button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.tab === t));
-  if (m) mathAll(); else if (c) consoleAll(); else render();
+  if (m) mathAll(); else if (c) consoleAll(); else if (bk) labCards(); else render();
 }
 document.querySelector('.tabs').onclick = (e) => { const b = e.target.closest('[data-tab]'); if (b) showTab(b.dataset.tab); };
 

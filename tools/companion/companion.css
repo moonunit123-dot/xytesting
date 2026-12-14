@@ -203,3 +203,7 @@ body.face .box.idea{border-color:transparent}
 #pIssues .issue{display:flex;gap:8px;align-items:center;font-size:13px;margin-top:6px}
 #pIssues .issue span{flex:1}#pIssues button{min-height:32px;padding:0 10px;font-size:13px;flex:none}
 #pIssues .cline{border:0;background:none;color:var(--ink2);font:12px var(--mono);padding:0;min-height:0;text-decoration:underline}
+
+/* Ranges on wires */
+.rv{margin:6px 0 10px}.rvprobe{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--ink2)}.rvprobe input{flex:1;padding:0;border:0;background:none}
+.rvsvg{display:block;max-width:420px;color:var(--ink)}.rvl{font:11px var(--sans);fill:var(--ink2)}.rvn{font:10px var(--mono);fill:var(--ink3)}.rvp{font:10px var(--mono);fill:var(--accent)}

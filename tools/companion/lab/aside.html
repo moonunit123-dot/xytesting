@@ -1,0 +1,30 @@
+<aside id="labAside" aria-label="Lab panel">
+  <div class="links" aria-live="polite">
+    <span title="The patch saves to sessions/lab-state.json, which Claude Code can read and edit"><span id="dotFile" class="dot"></span><span id="fileState">Connecting…</span></span>
+    <span title="OSC from Max on udp 7401"><span id="dotMax" class="dot"></span><span id="maxState">Max not connected</span></span>
+  </div>
+  <section id="labInspect" class="lsec"></section>
+  <section class="lsec">
+    <div class="lhead"><h2>Check and build</h2><button id="labBuild" class="primary" title="Writes patches/generated/&lt;title&gt;.maxpat">Build .maxpat</button></div>
+    <div id="labCheckList"></div><div id="labReport"></div>
+  </section>
+  <section class="lsec">
+    <div class="lhead"><div class="seg" id="labTrSeg"><button data-tr="msg">Messages</button><button data-tr="max">Max patch</button><button data-tr="js">Script (v8)</button></div><button id="labTrCopy">Copy</button></div>
+    <p class="muted small" id="labTrNote"></p><div id="labTrBody" class="trbody"></div>
+  </section>
+  <details class="lsec maxlink">
+    <summary><h2>Max link</h2> <span class="muted small">optional</span></summary>
+    <p class="muted small">Drag to send <code>/xy x y</code> to Max on udp 7400. The orange dot is what Max sends back on <code>/xy/out</code>. The "XY from the Lab" module is the matching patch.</p>
+    <div class="pad" id="pad"><div class="you" id="you"></div><div class="echo" id="echo" hidden></div></div>
+    <div class="readout"><span id="padOut">x — y —</span><span id="padBack"></span></div>
+    <div class="kind">Max says</div><div class="log" id="maxLog"><span class="muted">Nothing yet.</span></div>
+  </details>
+  <section class="lsec">
+    <h2>Notes with Claude</h2>
+    <p class="muted small">Saved to <code>sessions/lab-state.json</code>. Claude reads them and answers here.</p>
+    <textarea id="labDraft" rows="3" placeholder="A question, an idea, a decision…"></textarea>
+    <div class="row"><select id="labNoteKind" aria-label="Note kind"><option>Question</option><option>Idea</option><option>Decision</option><option>Snippet</option></select><button id="labNoteAdd">Add note</button><button id="labBackup">Backup</button><button id="labImport">Import</button><input type="file" id="labFile" accept=".json" hidden></div>
+    <div id="labNotes"></div>
+  </section>
+  <p class="muted small lfoot">Local only · served from 127.0.0.1 · reference, not runtime: check signatures in the installed Max help. The previous Lab is at <a href="/classic.html">classic.html</a>.</p>
+</aside>

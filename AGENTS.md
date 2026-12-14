@@ -23,3 +23,6 @@ Parent: `../../AGENTS.md` (DEV). Spec: `docs/spec/00_README_oai.md`. Claude is t
 - Installing packages: ask first. The Lab is deliberately dependency-free.
 - Commit inside this repo. Ask before pushing.
 - Phone companion: `tools/companion/` (page, CSS, JS) built by `npm run companion` into `dist/field-companion.html`, published as the private artifact f8bc0799-11aa-4d2c-88e9-0c611dd59e2d. Never edit the dist file by hand: change the source or the Lab modules, rebuild, republish.
+- One shared canvas: `npm run companion` also writes the desktop Lab page `tools/lab/index.html` from the same source (plus `tools/companion/labBridge.js` and `tools/companion/lab/`). Never edit `tools/lab/index.html` by hand. The previous Lab stays at `tools/lab/classic.html` + `lab.mjs`.
+- Range maths (Math tab rules, tracing a value along wires): `tools/lab/ranges.mjs`, tested in `tests/ranges.test.mjs`.
+- Before republishing the artifact, check its live version (get_artifact). If it is newer than your last publish, someone changed it from a claude.ai chat: read it, bring those changes into `tools/companion/`, then rebuild.

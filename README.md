@@ -49,14 +49,14 @@ npm test
 npm run build    # Lab state -> patches/generated/<title>.maxpat
 ```
 
-- **Patch:** Max-style boxes on paper. Click an outlet then an inlet to cable. Select a box or cable to see it three ways: the **Max** box, the **Script** (v8) equivalent and the **Message** it sends.
-- **Reading the canvas:** solid inlet tab = hot (makes the box send), outlined = cold (only stores), striped = signal. Striped cables carry audio. Nothing selected shows a Start here guide and this key.
-- **Editing:** ⌘Z / ⇧⌘Z undo and redo (including Claude's edits), zoom − + and Fit under the canvas. New boxes land where you're looking. Retyping a box's text (e.g. `pak` to `unpack f f f`) changes the object, and its ports follow its arguments.
-- **Cable help:** click an outlet and every sensible inlet gets a faded cable (green = makes sense, amber = could work) plus two faded suggested boxes you can click to add. The cable snaps to the nearest inlet and turns green, amber or red with the reason. Pulling a wrong cable (numbers into audio, audio into numbers) adds the converter box for you. Amber or red cables get a marker; the check under the canvas and the cable panel offer one-click fixes (change a scale's range, swap a number box for a flonum, add a converter).
-- **Translation panel:** the whole patch as a message trace, as `.maxpat` JSON and as v8 patcher-scripting code.
-- **Build .maxpat:** writes and checks a real patch (missing boxes, bad ports, signal into a message inlet).
-- **Max link (folded away, for later):** the pad sends `/xy x y` over OSC to udp 7400. Build the "XY from the Lab" recipe, open it in Max (add `src/max` to the search path), and the echo comes back on 7401.
-- **Notes with Claude:** stored in `sessions/lab-state.json`. Claude reads and edits that file, and the open Lab updates live.
+**One shared canvas (15 Dec 2026).** The Lab page is now the Field companion's own canvas, Math tab and Console, with the Lab panel beside it. Both are built from `tools/companion/` by `npm run companion`, which writes `dist/field-companion.html` (phone artifact) and `tools/lab/index.html` (this page; generated, don't edit it). Everything in the companion section below works here too: touch and mouse, devices, Play with sound, the Interface frame, the XY pad, Math and Console. The previous Lab is kept at http://127.0.0.1:5177/classic.html (`tools/lab/classic.html`, `lab.mjs`).
+
+- **Desktop only (`tools/companion/labBridge.js`):** the patch saves to `sessions/lab-state.json` through the server instead of the browser, and reloads live when Claude edits the file (Undo reverses Claude's edit; it re-reads the file after a dropped connection). Clicking a box or wire shows it in the side panel rather than a sheet: **Max**, **Script** (v8) and **Message**, ports, Audulus equivalent, editable name, text and notes, Include in build, Trace in console, Duplicate, Collect, Copy, Delete. Wires show the verdict with one-click fixes.
+- **Side panel:** Check and build (every issue with fixes, Build .maxpat writes and checks a real patch), translation (message trace, `.maxpat` JSON, v8 patcher script), Max link (the `/xy` OSC pad and Max's log), Notes with Claude (notes, collected items, backup and import).
+- **Handbook tab:** every object as a card; clicking one shows it in the side panel with Add to patch.
+- **Ranges on wires:** a wire (or a box with something wired into it) shows the value's journey as stacked number lines, one per box: dotted guides from line to line (they cross where a range flips), hatching where a `clip` or `zmap` cuts values off, ticks for whole numbers, the inlet's useful range as a green band, and a probe to drag. It follows `scale`, `zmap`, `clip`, number boxes and `+ - * /`; the maths is `tools/lab/ranges.mjs` (tested), shared with the Math tab. Also on the phone, in a wire's sheet.
+- **Keys:** ⌘Z and ⇧⌘Z undo and redo, Delete removes the selected box or wire, wheel or trackpad moves the view, ⌘ + wheel zooms, double-click on empty space fits.
+- Gone from the classic Lab: the zoom buttons (use ⌘ + wheel or double-click), the fixed 1200 × 900 canvas, and the description line under the title (it shows in the status line when a patch loads).
 
 The first Lab (`../index.html`, dark, browser storage only) is kept as the original handoff.
 

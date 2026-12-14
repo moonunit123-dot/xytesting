@@ -12,3 +12,14 @@ test('companion builds into one page whose script parses and carries the Lab mod
   assert.doesNotMatch(js, /^\s*(import|export)\s/m);
   assert.match(html, /<meta name="claude:search"/);
 });
+
+test('the desktop Lab is the same canvas plus the Lab panel, and the phone page has no Lab code', () => {
+  execFileSync(process.execPath, ['tools/build-companion.mjs']);
+  const lab = readFileSync('tools/lab/index.html', 'utf8'), phone = readFileSync('dist/field-companion.html', 'utf8');
+  const js = lab.split('<script>')[1].split('</script>')[0];
+  assert.doesNotThrow(() => new Function(js));
+  assert.match(js, /const IN_LAB = true;/); assert.match(phone, /const IN_LAB = false;/);
+  for (const id of ['labMain', 'labAside', 'book', 'stage', 'math', 'console', 'labInspect', 'labBuild']) assert.match(lab, new RegExp(`id="${id}"`));
+  assert.doesNotMatch(phone, /id="labAside"|function labInit/);
+  assert.match(js, /traceInto/); assert.match(js, /\/api\/state/);
+});
