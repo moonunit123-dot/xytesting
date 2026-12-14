@@ -26,3 +26,10 @@ Logged 14 Dec 2026. Parked by Paddy: do these in the desktop Lab (`tools/lab/`) 
 ## 6. Sound in the Lab (about 15 min)
 - Reuse `tools/companion/audio.js` (Web Audio) in the Lab's Play mode; move it to `tools/lab/` so both share one copy.
 
+
+## Proposed for the companion (waiting for a go)
+
+Raised by Paddy in an artifact comment, 14 Dec 2026. Plan sent in the thread; my pick was both, `pictslider` first.
+
+- **`pictslider` (about 20 min):** Max's stock XY control. Two outlets (x, y), one knob. Drawn in Patching and in the Interface frame, moves in Play, exports to Max.
+- **Script console (about 45 to 60 min):** a Console tab with a Max / DSP / C++ / HTML switch. Colour per language, faded hints for the usual next word or line, gentle fixes (missing spaces, `;`, brackets, unknown Max objects), a starter list of common lines, and a green tick meaning "should work". Nothing runs. Paddy has a similar tool elsewhere; match its feel if he points to it.
