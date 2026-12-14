@@ -6,7 +6,7 @@
 import { entryOf, lib, UI_SIZE, inletKind } from './library.mjs';
 import { rateCable } from './rules.mjs';
 
-const UI = new Set(['number', 'flonum', 'message', 'button', 'toggle', 'slider', 'comment', 'live.dial', 'v8ui']);
+const UI = new Set(['number', 'flonum', 'message', 'button', 'toggle', 'slider', 'comment', 'live.dial', 'v8ui', 'jsui']);
 export const nid = (n) => 'N' + String(n.id).padStart(3, '0');
 const boxId = (n) => 'obj-' + n.id;
 const escapeText = (t) => t.replace(/([,;])/g, '\\$1');
@@ -30,21 +30,24 @@ export function toMaxpat(state) {
     };
     if (cls === 'newobj' || cls === 'message') box.text = escapeText(n.syntax);
     if (cls === 'comment') box.text = n.ref === 'idea' ? 'Idea: ' + n.name + (n.syntax ? ' / ' + n.syntax : '') : n.name;
-    if (cls === 'v8ui') box.filename = n.syntax.split(/\s+/)[1] || '';
+    if (cls === 'v8ui' || cls === 'jsui') box.filename = n.syntax.split(/\s+/)[1] || '';
     if (cls === 'live.dial') {
       box.parameter_enable = 1;
       box.saved_attribute_attributes = { valueof: { parameter_longname: n.name, parameter_shortname: n.name.slice(0, 12), parameter_type: 0 } };
     }
     if (n.desc) box.hint = n.desc;
+    if (state.face && n.p && !n.hideUI) { box.presentation = 1; box.presentation_rect = [n.p[0], n.p[1], ...box.patching_rect.slice(2)]; }
     return { box };
   });
   const lines = edges.map((e) => ({ patchline: { source: [boxId({ id: e.a }), e.o], destination: [boxId({ id: e.b }), e.i] } }));
+  const face = state.face ? { openinpresentation: 1, ...(state.face.kind === 'live' ? { devicewidth: state.face.w } : {}) } : {};
   return {
     patcher: {
+      ...face,
       fileversion: 1,
       appversion: { major: 9, minor: 0, revision: 0, architecture: 'x64', modernui: 1 },
       classnamespace: 'box',
-      rect: [80, 80, 1100, 820],
+      rect: state.face?.kind === 'window' ? [80, 80, 80 + state.face.w, 80 + state.face.h] : [80, 80, 1100, 820],
       default_fontsize: 12, gridsize: [15, 15],
       description: state.desc || '', digest: state.title || '',
       tags: 'field-lab generated',

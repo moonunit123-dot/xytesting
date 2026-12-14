@@ -108,7 +108,9 @@ function face(n) {
     const pt = (t) => `${(cx + r * Math.cos(t)).toFixed(1)} ${(cy + r * Math.sin(t)).toFixed(1)}`;
     return svg(w, h, `<path d="M${pt(a0)} A${r} ${r} 0 1 1 ${pt(a1)}" fill="none" stroke="var(--rule)" stroke-width="3"/><path d="M${pt(a0)} A${r} ${r} 0 ${a - a0 > Math.PI ? 1 : 0} 1 ${pt(a)}" fill="none" stroke="currentColor" stroke-width="3"/><text x="22" y="46" text-anchor="middle" font-size="8" fill="currentColor" font-family="monospace">${esc(fmtN(v ?? 51))}</text>`); }
   if (c === 'number' || c === 'flonum') return `<span style="padding:0 6px;width:100%">▸ ${esc(v === undefined ? (c === 'flonum' ? '0.' : '0') : fmtN(v))}</span>`;
-  if (c === 'v8ui') return svg(w, h, `<rect x="6" y="6" width="${w - 12}" height="${h - 12}" fill="none" stroke="var(--ink3)" stroke-dasharray="3 3"/>`);
+  if (c === 'v8ui' || c === 'jsui') return svg(w, h, `<rect x="4" y="4" width="${w - 8}" height="${h - 8}" fill="none" stroke="var(--ink3)" stroke-dasharray="3 3"/><text x="${w / 2}" y="${h / 2 - 3}" text-anchor="middle" font-size="8" fill="var(--ink2)" font-family="system-ui,sans-serif">insert ${c}</text><text x="${w / 2}" y="${h / 2 + 9}" text-anchor="middle" font-size="8" fill="var(--accent)" font-family="monospace">${esc((words(n)[0] || 'script.js').slice(0, 11))}</text>`);
+  if (c === 'ezdac~') { const on = typeof SND !== 'undefined' && SND.on;
+    return svg(w, h, `<circle cx="18" cy="18" r="15" fill="${on ? 'var(--accent)' : 'none'}" stroke="currentColor" stroke-width="1.5"/><path d="M10 15h4l5-4v14l-5-4h-4z" fill="${on ? '#fff' : 'currentColor'}"/><path d="M22 13q3 5 0 10" fill="none" stroke="${on ? '#fff' : 'currentColor'}" stroke-width="1.5"/>`); }
   return esc(text(n));
 }
 
@@ -118,6 +120,14 @@ function render() {
   $('title').value = state.title || '';
   document.body.classList.toggle('lock', locked);
   const ghosts = armed ? ghostList() : [];
+  $('multi').hidden = sel?.type !== 'nodes' || faceView;
+  if (sel?.type === 'nodes') $('multiN').textContent = `${sel.ids.length} boxes`;
+  $('faceBar').hidden = !faceView;
+  if (faceView) {
+    ensureFace(); const f = state.face;
+    $('nodes').innerHTML = `<div class="frame" style="width:${f.w}px;height:${f.h}px"><span class="flab">${f.kind === 'live' ? 'Live device' : 'Max window'} · ${f.w} × ${f.h}</span></div>` + state.nodes.filter(inFace).map((n) => nodeHTML(n)).join('');
+    $('wires').innerHTML = ''; renderFaceBar(); renderCheckDot(); applyView(); $('hint').hidden = true; return;
+  }
   $('nodes').innerHTML = state.nodes.map((n) => nodeHTML(n)).join('') + ghosts.map((g, k) => nodeHTML(g.n, k)).join('');
   renderWires(); renderCheckDot(); applyView();
   $('hint').hidden = state.edges.length > 1 || locked;
@@ -131,8 +141,9 @@ function nodeHTML(n, ghost) {
     return `<i class="port ${dir} ${kind === 'cold' ? 'cold' : kind === 'signal' ? 'signal' : ''} ${cd ? 'cand-' + cd.level : ''} ${sn ? 'snap' : ''}" style="left:${portX(n, j, list.length) - n.x}px"></i>`;
   }).join('');
   const v = vals.get(n.id), showVal = v !== undefined && !['number', 'flonum', 'live.dial', 'slider', 'toggle', 'scope~', 'multislider'].includes(c) && !n.device;
-  const klass = ['node', ghost !== undefined ? 'ghost' : '', sel?.type === 'node' && sel.id === n.id ? 'sel' : '', n.on === false ? 'off' : ''].join(' ');
-  return `<div class="${klass}" data-id="${ghost !== undefined ? '' : n.id}" ${ghost !== undefined ? `data-ghost="${ghost}"` : ''} style="left:${n.x}px;top:${n.y}px">`
+  const fv = faceView && ghost === undefined, outside = fv && (n.p[0] + W(n) > state.face.w || n.p[1] + H(n) > state.face.h);
+  const klass = ['node', ghost !== undefined ? 'ghost' : '', (sel?.type === 'node' && sel.id === n.id) || (sel?.type === 'nodes' && sel.ids.includes(n.id)) ? 'sel' : '', n.on === false ? 'off' : '', outside ? 'outside' : ''].join(' ');
+  return `<div class="${klass}" data-id="${ghost !== undefined ? '' : n.id}" data-c="${esc(c)}" ${ghost !== undefined ? `data-ghost="${ghost}"` : ''} style="left:${fv ? n.p[0] : n.x}px;top:${fv ? n.p[1] - 16 : n.y}px">`
     + `<span class="nm">${esc(ghost !== undefined ? '+ ' + n.why : n.name)}</span>`
     + `<div class="box ${ui ? 'ui' : ''} ${c === 'message' ? 'msg' : ''} ${n.device ? 'dev' : c === 'idea' || c === 'comment' ? 'idea' : ''}" style="width:${W(n)}px;height:${H(n)}px">`
     + face(n) + portHTML(e.inputs, 'in') + portHTML(e.outputs, 'out') + (showVal ? `<span class="val">${esc(fmtN(v))}</span>` : '') + '</div></div>';
@@ -166,11 +177,13 @@ function renderWires() {
 function applyView() { $('world').style.transform = `translate(${view.x}px,${view.y}px) scale(${view.z})`; $('stage').style.backgroundSize = `${20 * view.z}px ${20 * view.z}px`; $('stage').style.backgroundPosition = `${view.x}px ${view.y}px`; }
 function fit() {
   const st = $('stage'), sw = st.clientWidth, sh = st.clientHeight;
-  if (!state.nodes.length) { Object.assign(view, { x: 16, y: 16, z: 1 }); return applyView(); }
-  const x0 = Math.min(...state.nodes.map((n) => n.x)) - 16, y0 = Math.min(...state.nodes.map((n) => n.y)) - 16;
-  const x1 = Math.max(...state.nodes.map((n) => n.x + W(n))) + 40, y1 = Math.max(...state.nodes.map((n) => n.y + 16 + H(n))) + 40;
-  const z = Math.max(0.35, Math.min(1.8, sw / (x1 - x0), sh / (y1 - y0)));
-  Object.assign(view, { z, x: (sw - (x1 - x0) * z) / 2 - x0 * z, y: Math.max(8, (sh - (y1 - y0) * z) / 2) - y0 * z }); applyView();
+  const top = faceView ? ($('faceBar').offsetHeight + 52) : 44, fs = faceView ? state.nodes.filter(inFace) : state.nodes;
+  if (!faceView && !fs.length) { Object.assign(view, { x: 16, y: top, z: 1 }); return applyView(); }
+  let x0, y0, x1, y1;
+  if (faceView) { x0 = -12; y0 = -24; x1 = Math.max(state.face.w, ...fs.map((n) => n.p[0] + W(n))) + 12; y1 = Math.max(state.face.h, ...fs.map((n) => n.p[1] + H(n))) + 12; }
+  else { x0 = Math.min(...fs.map((n) => n.x)) - 16; y0 = Math.min(...fs.map((n) => n.y)) - 16; x1 = Math.max(...fs.map((n) => n.x + W(n))) + 40; y1 = Math.max(...fs.map((n) => n.y + 16 + H(n))) + 40; }
+  const z = Math.max(0.35, Math.min(1.8, sw / (x1 - x0), (sh - top) / (y1 - y0)));
+  Object.assign(view, { z, x: (sw - (x1 - x0) * z) / 2 - x0 * z, y: top + (faceView ? 0 : Math.max(0, (sh - top - (y1 - y0) * z) / 2)) - y0 * z }); applyView();
 }
 
 // ---------- cable intelligence (rules from the Lab) ----------
@@ -273,6 +286,7 @@ const exprFn = (src) => {
 };
 function recv(n, i, v, d) {
   const m = mm(n), w = words(n), num = typeof v === 'number' ? v : parseFloat(v), out = (o, x) => { if (o === 0) show(n, x); send(n, o, x, d); };
+  sndMsg(n, i, v);
   switch (n.ref) {
     case 'number': case 'int': if (i > 0) { m.v = Math.trunc(num); break; } out(0, v === 'bang' ? (m.v ?? 0) : (m.v = Math.trunc(num) || 0)); break;
     case 'flonum': case 'float': if (i > 0) { m.v = num; break; } out(0, v === 'bang' ? (m.v ?? 0) : (m.v = num || 0)); break;
@@ -318,15 +332,16 @@ function play(n, e, phase) {
   const m = mm(n), c = n.ref;
   if (phase === 'down') {
     m.y0 = e.clientY; m.v0 = m.v ?? vals.get(n.id) ?? (c === 'slider' ? 64 : c === 'live.dial' ? 51 : 0);
+    if (SND_OUTS.has(n.ref)) { sndToggle(); return false; }
     if (c === 'toggle') recv(n, 0, 'bang', 0);
     else if (c === 'button' || c === 'message') recv(n, 0, 'bang', 0);
-    else if (c === 'slider') { const w = toWorld(e); recv(n, 0, Math.round(127 * (1 - (w[1] - n.y - 16 - 4) / (H(n) - 8))), 0); }
+    else if (c === 'slider') { const w = toWorld(e); recv(n, 0, Math.round(127 * (1 - (w[1] - boxT(n) - 4) / (H(n) - 8))), 0); }
     if (c === 'multislider') { setStep(n, e); return true; }
     return ['slider', 'live.dial', 'number', 'flonum'].includes(c);
   }
   const dy = (m.y0 - e.clientY) / view.z;
   if (c === 'multislider') return setStep(n, e);
-  if (c === 'slider') { const w = toWorld(e); recv(n, 0, Math.round(127 * (1 - (w[1] - n.y - 16 - 4) / (H(n) - 8))), 0); }
+  if (c === 'slider') { const w = toWorld(e); recv(n, 0, Math.round(127 * (1 - (w[1] - boxT(n) - 4) / (H(n) - 8))), 0); }
   else if (c === 'live.dial') recv(n, 0, Math.round(Math.max(0, Math.min(127, m.v0 + dy))), 0);
   else if (c === 'number') recv(n, 0, Math.round(m.v0 + dy / 2), 0);
   else if (c === 'flonum') recv(n, 0, Math.round((m.v0 + dy / 100) * 1000) / 1000, 0);
@@ -334,28 +349,68 @@ function play(n, e, phase) {
 
 function setStep(n, e) {
   const m = mm(n), st = m.s || (m.s = STEPS.slice()), [wx, wy] = toWorld(e);
-  const k = Math.max(0, Math.min(st.length - 1, Math.floor((wx - n.x) / (W(n) / st.length))));
-  st[k] = Math.max(0, Math.min(1, 1 - (wy - n.y - 16) / H(n))); show(n, vals.get(n.id));
+  const k = Math.max(0, Math.min(st.length - 1, Math.floor((wx - boxL(n)) / (W(n) / st.length))));
+  st[k] = Math.max(0, Math.min(1, 1 - (wy - boxT(n)) / H(n))); show(n, vals.get(n.id));
 }
 // ---------- touch ----------
+// One finger: select, drag boxes and wires, draw a selection box. Two fingers: move and zoom the view.
+// Dragging a wire, a box or a selection near the edge slides the view that way.
 const pts = new Map();
-let lastTap = 0, pinch = null;
+let lastTap = 0, pinch = null, spaceDown = false, edgeTimer = null, lastPt = null;
 function hitPort(w, dir) {
   const r = 22 / view.z; let best = null, bd = r;
   for (const n of state.nodes) (dir === 'out' ? outs(n) : ins(n)).forEach((_, j) => { const p = dir === 'out' ? outPt(n, j) : inPt(n, j); const d = Math.hypot(p[0] - w[0], p[1] - w[1]); if (d < bd) { bd = d; best = { n, j }; } });
   return best;
 }
+function cancelDrag() {   // a second finger landed: hand over to the view, losing nothing
+  const d = drag; drag = null; $('tip').hidden = true; stopEdge(); $('marq').hidden = true;
+  if (!d) return;
+  if (d.type === 'wire') { if (d.picked) state.edges.splice(d.pk, 0, d.orig); cands = []; render(); }
+  else if ((d.type === 'node' || d.type === 'fnode') && d.moved) commit();
+}
+const round5 = (v) => Math.round(v / 5) * 5;
+function moveDrag(cx, cy) {
+  const e = { clientX: cx, clientY: cy }, w = toWorld(e);
+  if (drag.type === 'wire') { drag.cur = w; const s = snapTo(w); if (s !== drag.snap) { drag.snap = s; render(); } else renderWires(); showTip(s, e); }
+  else if (drag.type === 'node' && drag.moved) {
+    const nx = round5(w[0] - drag.dx), ny = round5(w[1] - drag.dy);
+    for (const [m, ox, oy] of drag.group || [[drag.n, 0, 0]]) { m.x = nx + ox; m.y = ny + oy; const el = document.querySelector(`.node[data-id="${m.id}"]`); if (el) { el.style.left = m.x + 'px'; el.style.top = m.y + 'px'; } }
+    renderWires();
+  }
+  else if (drag.type === 'fnode' && drag.moved) {
+    const f = state.face, n = drag.n;
+    n.p = [Math.max(0, Math.min(f.w - W(n), round5(w[0] - drag.dx))), Math.max(0, Math.min(f.h - H(n), round5(w[1] - drag.dy)))];
+    const el = document.querySelector(`.node[data-id="${n.id}"]`); if (el) { el.style.left = n.p[0] + 'px'; el.style.top = (n.p[1] - 16) + 'px'; el.classList.remove('outside'); }
+  }
+  else if (drag.type === 'pan' && drag.moved) { view.x = drag.vx + cx - drag.sx; view.y = drag.vy + cy - drag.sy; applyView(); }
+  else if (drag.type === 'box') { drag.cur = w; const [x0, y0] = drag.w0, m = $('marq'); m.hidden = !drag.moved; Object.assign(m.style, { left: Math.min(x0, w[0]) + 'px', top: Math.min(y0, w[1]) + 'px', width: Math.abs(w[0] - x0) + 'px', height: Math.abs(w[1] - y0) + 'px' }); }
+  else if (drag.type === 'play') play(drag.n, e, 'move');
+}
+const EDGE = 44;
+function edgeSpeed() {
+  if (!drag || !lastPt || !drag.moved || !['wire', 'node', 'fnode', 'box'].includes(drag.type)) return [0, 0];
+  const r = $('stage').getBoundingClientRect(), [cx, cy] = lastPt, s = (d) => (d < EDGE ? ((EDGE - Math.max(0, d)) / EDGE) * 14 : 0);
+  return [s(cx - r.left) - s(r.right - cx), s(cy - r.top) - s(r.bottom - cy)];
+}
+function stopEdge() { clearInterval(edgeTimer); edgeTimer = null; }
+function edgeCheck() {
+  const [vx, vy] = edgeSpeed();
+  if ((vx || vy) && !edgeTimer) edgeTimer = setInterval(() => {
+    const [sx, sy] = edgeSpeed(); if (!sx && !sy) return stopEdge();
+    view.x += sx; view.y += sy; applyView(); moveDrag(...lastPt);
+  }, 16);
+}
 $('stage').addEventListener('pointerdown', (e) => {
+  if (e.target.closest('.overlay')) return;
   try { $('stage').setPointerCapture(e.pointerId); } catch {}
   pts.set(e.pointerId, [e.clientX, e.clientY]);
-  if (pts.size === 2) { const [p, q] = [...pts.values()]; pinch = { d: Math.hypot(p[0] - q[0], p[1] - q[1]), z: view.z, x: view.x, y: view.y, cx: (p[0] + q[0]) / 2, cy: (p[1] + q[1]) / 2 }; if (drag?.type === 'wire') { cands = []; } drag = null; $('tip').hidden = true; render(); return; }
+  if (pts.size === 2) { cancelDrag(); const [p, q] = [...pts.values()]; pinch = { d: Math.hypot(p[0] - q[0], p[1] - q[1]), z: view.z, x: view.x, y: view.y, cx: (p[0] + q[0]) / 2, cy: (p[1] + q[1]) / 2 }; return; }
+  if (pts.size > 2) return;
   const w = toWorld(e), el = e.target.closest('.node'), id = el && +el.dataset.id, n = id && node(id);
-  drag = { sx: e.clientX, sy: e.clientY, moved: false };
-  if (locked) {
-    if (n && play(n, e, 'down')) drag = { ...drag, type: 'play', n };
-    else drag = { ...drag, type: 'pan', vx: view.x, vy: view.y };
-    return;
-  }
+  drag = { sx: e.clientX, sy: e.clientY, moved: false }; lastPt = [e.clientX, e.clientY];
+  if (e.pointerType === 'mouse' && (e.button === 1 || spaceDown)) { Object.assign(drag, { type: 'pan', vx: view.x, vy: view.y }); return; }
+  if (locked) { if (n && play(n, e, 'down')) Object.assign(drag, { type: 'play', n }); else drag.type = 'empty'; return; }
+  if (faceView) { if (n) Object.assign(drag, { type: 'fnode', n, dx: w[0] - n.p[0], dy: w[1] - n.p[1] }); else drag.type = 'empty'; return; }
   if (el?.dataset.ghost !== undefined) { drag.type = 'ghost'; drag.k = +el.dataset.ghost; return; }
   const out = hitPort(w, 'out'), inn = hitPort(w, 'in');
   if (armed && inn && inn.n.id !== armed.a) { drag.type = 'armedIn'; drag.t = inn; return; }
@@ -364,12 +419,13 @@ $('stage').addEventListener('pointerdown', (e) => {
   }
   if (inn) {
     const k = state.edges.map((x, k) => [x, k]).reverse().find(([x]) => x.b === inn.n.id && x.i === inn.j);
-    if (k) { const [x] = k; state.edges.splice(k[1], 1); Object.assign(drag, { type: 'wire', a: x.a, o: x.o, cur: w, picked: true }); cands = rateAll(x.a, x.o); render(); return; }
+    if (k) { const [x] = k; state.edges.splice(k[1], 1); Object.assign(drag, { type: 'wire', a: x.a, o: x.o, cur: w, picked: true, pk: k[1], orig: x }); cands = rateAll(x.a, x.o); render(); return; }
   }
   const hit = e.target.closest('.hit');
   if (hit) { drag.type = 'edge'; drag.k = +hit.dataset.k; return; }
-  if (n) { Object.assign(drag, { type: 'node', n, dx: w[0] - n.x, dy: w[1] - n.y }); return; }
-  Object.assign(drag, { type: 'pan', vx: view.x, vy: view.y });
+  if (n) { const group = sel?.type === 'nodes' && sel.ids.includes(n.id) ? sel.ids.map(node).filter(Boolean).map((m) => [m, m.x - n.x, m.y - n.y]) : null;
+    Object.assign(drag, { type: 'node', n, dx: w[0] - n.x, dy: w[1] - n.y, group }); return; }
+  Object.assign(drag, { type: 'box', w0: w, cur: w });
 });
 $('stage').addEventListener('pointermove', (e) => {
   if (!pts.has(e.pointerId)) return;
@@ -379,18 +435,14 @@ $('stage').addEventListener('pointermove', (e) => {
     const z = Math.max(0.3, Math.min(2.5, pinch.z * d / pinch.d)), wx = (pinch.cx - r.left - pinch.x) / pinch.z, wy = (pinch.cy - r.top - pinch.y) / pinch.z;
     Object.assign(view, { z, x: cx - r.left - wx * z, y: cy - r.top - wy * z }); applyView(); return;
   }
-  if (!drag) return;
+  if (!drag || pinch) return;
   if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 6) drag.moved = true;
-  const w = toWorld(e);
-  if (drag.type === 'wire') { drag.cur = w; const s = snapTo(w); if (s !== drag.snap) { drag.snap = s; render(); } else renderWires(); showTip(s, e); }
-  else if (drag.type === 'node' && drag.moved) { drag.n.x = Math.round((w[0] - drag.dx) / 5) * 5; drag.n.y = Math.round((w[1] - drag.dy) / 5) * 5; const d = document.querySelector(`.node[data-id="${drag.n.id}"]`); d.style.left = drag.n.x + 'px'; d.style.top = drag.n.y + 'px'; renderWires(); }
-  else if (drag.type === 'pan' && drag.moved) { view.x = drag.vx + e.clientX - drag.sx; view.y = drag.vy + e.clientY - drag.sy; applyView(); }
-  else if (drag.type === 'play') play(drag.n, e, 'move');
+  lastPt = [e.clientX, e.clientY]; moveDrag(e.clientX, e.clientY); edgeCheck();
 });
 const end = (e) => {
   pts.delete(e.pointerId);
-  if (pinch) { if (pts.size < 2) pinch = null; drag = null; return; }
-  const d = drag; drag = null; $('tip').hidden = true;
+  if (pinch) { if (pts.size < 2) pinch = null; return; }
+  const d = drag; drag = null; $('tip').hidden = true; stopEdge(); $('marq').hidden = true;
   if (!d) return;
   if (d.type === 'wire') {
     if (d.snap) { cands = []; return wireTo(d.a, d.o, d.snap.n.id, d.snap.i); }
@@ -401,8 +453,15 @@ const end = (e) => {
   if (d.type === 'armedIn') return wireTo(armed.a, armed.o, d.t.n.id, d.t.j);
   if (d.type === 'ghost') { const g = ghostList()[d.k]; if (!g) return; const a = armed; const m = add(g.ref, g.n.x, g.n.y, undefined, g.syntax); state.edges.push({ a: a.a, o: a.o, b: m.id, i: 0, on: true }); armed = null; cands = []; return commit(`Added [${g.syntax}] to ${g.why}.`); }
   if (d.type === 'edge' && !d.moved) { sel = { type: 'edge', k: d.k }; armed = null; cands = []; render(); return openEdge(d.k); }
-  if (d.type === 'node') { if (d.moved) return commit(); sel = { type: 'node', id: d.n.id }; armed = null; cands = []; render(); return openNode(d.n); }
-  if (d.type === 'pan' && !d.moved) {
+  if (d.type === 'node') { if (d.moved) return commit(d.group ? `Moved ${d.group.length} boxes.` : undefined); sel = { type: 'node', id: d.n.id }; armed = null; cands = []; render(); return openNode(d.n); }
+  if (d.type === 'fnode') { if (d.moved) return commit(); sel = { type: 'node', id: d.n.id }; render(); return openFaceItem(d.n); }
+  if (d.type === 'box' && d.moved) {
+    const [x0, y0] = d.w0, [x1, y1] = d.cur, L = Math.min(x0, x1), R = Math.max(x0, x1), T = Math.min(y0, y1), B = Math.max(y0, y1);
+    const ids = state.nodes.filter((n) => n.x < R && n.x + W(n) > L && n.y + 16 < B && n.y + 16 + H(n) > T).map((n) => n.id);
+    sel = ids.length ? { type: 'nodes', ids } : null; armed = null; cands = []; render();
+    return status(ids.length ? `${ids.length} boxes selected. Drag one to move them all.` : 'Nothing inside the box.');
+  }
+  if (['box', 'empty', 'pan'].includes(d.type) && !d.moved) {
     if (Date.now() - lastTap < 320) { fit(); lastTap = 0; return; }
     lastTap = Date.now();
     if (armed || sel) { armed = null; cands = []; sel = null; render(); status(''); }
@@ -416,6 +475,71 @@ $('stage').addEventListener('wheel', (e) => {
   else { view.x -= e.deltaX; view.y -= e.deltaY; }
   applyView();
 }, { passive: false });
+document.addEventListener('keydown', (e) => { if (e.code === 'Space' && !e.target.closest('input,textarea')) spaceDown = true; });
+document.addEventListener('keyup', (e) => { if (e.code === 'Space') spaceDown = false; });
+function deleteSelected() {
+  if (sel?.type !== 'nodes') return; const ids = new Set(sel.ids);
+  state.nodes = state.nodes.filter((n) => !ids.has(n.id)); state.edges = state.edges.filter((e) => !ids.has(e.a) && !ids.has(e.b)); sel = null;
+  commit(`Deleted ${ids.size} boxes. Undo brings them back.`);
+}
+
+// ---------- interface frame (Max presentation mode) ----------
+// Each box keeps its patch position (x, y) and, once shown in the interface, a frame position n.p.
+let faceView = false;
+const CONTROLS = new Set(['toggle', 'button', 'slider', 'number', 'flonum', 'live.dial', 'v8ui', 'jsui', 'multislider', 'scope~', 'ezdac~']);
+const isControl = (n) => CONTROLS.has(cls(n)) && !n.device;
+const canShow = (n) => isControl(n) || ['comment', 'message'].includes(cls(n));
+const inFace = (n) => !!n.p && !n.hideUI;
+const boxL = (n) => (faceView ? n.p[0] : n.x), boxT = (n) => (faceView ? n.p[1] : n.y + 16);
+function faceSpot(n) {
+  const f = state.face, taken = state.nodes.filter((m) => m !== n && inFace(m));
+  for (let y = 8; y < f.h + 400; y += 10) for (let x = 8; x + W(n) <= Math.max(f.w - 8, 8 + W(n)); x += 10)
+    if (!taken.some((m) => x < m.p[0] + W(m) + 8 && m.p[0] < x + W(n) + 8 && y < m.p[1] + H(m) + 8 && m.p[1] < y + H(n) + 8)) return [x, y];
+  return [8, 8];
+}
+function ensureFace() {
+  state.face ||= { kind: 'live', w: 400, h: 169 };
+  for (const n of state.nodes) if (!n.p && !n.hideUI && isControl(n)) n.p = faceSpot(n);
+}
+function setFace(on) {
+  faceView = on; document.body.classList.toggle('face', on); armed = null; cands = []; sel = null;
+  $('viewSeg').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.v === 'face') === on)));
+  if (on) { const had = !!state.face; ensureFace(); if (!had) persist(); }
+  render(); fit();
+  status(on ? 'Interface: drag controls to arrange them in the frame. This is what shows on the device.' : 'Patch view.');
+}
+function renderFaceBar() {
+  const f = state.face, out = state.nodes.filter((n) => canShow(n) && !inFace(n));
+  $('faceBar').innerHTML = `<div class="seg"><button data-k="live" aria-pressed="${f.kind === 'live'}">Live device</button><button data-k="window" aria-pressed="${f.kind === 'window'}">Max window</button></div>`
+    + `<label>W <input id="fW" type="number" inputmode="numeric" value="${f.w}"></label><label>H <input id="fH" type="number" inputmode="numeric" value="${f.h}" ${f.kind === 'live' ? 'disabled' : ''}></label>`
+    + `<button data-ins="v8ui">+ v8ui</button><button data-ins="jsui">+ jsui</button>`
+    + (out.length ? `<div class="tray"><span class="muted">Not shown:</span>${out.map((n) => `<button data-show="${n.id}">+ ${esc(n.name)}</button>`).join('')}</div>` : '');
+}
+function faceBarClick(e) {
+  const b = e.target.closest('button'); if (!b) return; const f = state.face;
+  if (b.dataset.k) { f.kind = b.dataset.k; if (f.kind === 'live') f.h = 169; commit(f.kind === 'live' ? 'Live device: 169 pixels tall, width is yours.' : 'Max window: set both sizes.'); fit(); }
+  else if (b.dataset.ins) {
+    const t = b.dataset.ins, [x, y] = free(...center(), 64, 64), n = add(t, x, y, t === 'v8ui' ? 'Script panel' : 'Script panel (js)', `${t} panel.js`);
+    n.p = faceSpot(n); commit(`Added a ${t} panel: tap it to name its script.`);
+  }
+  else if (b.dataset.show) { const n = node(+b.dataset.show); n.hideUI = false; n.p = faceSpot(n); commit(`${n.name} is in the interface.`); }
+}
+function faceBarSize(e) {
+  const f = state.face, v = Math.round(+e.target.value);
+  if (!Number.isFinite(v)) return;
+  if (e.target.id === 'fW') f.w = Math.max(100, Math.min(2000, v)); else if (f.kind !== 'live') f.h = Math.max(40, Math.min(1500, v));
+  commit(); fit();
+}
+function openFaceItem(n) {
+  const script = ['v8ui', 'jsui'].includes(n.ref), file = script ? (words(n)[0] || '') : '';
+  openSheet(`<h2>${esc(n.name)}</h2><p class="muted">${esc(entryOf(n).name)} · at ${n.p[0]}, ${n.p[1]} in the frame</p>`
+    + (script ? `<label>Script file<input id="fsFile" value="${esc(file)}" placeholder="panel.js"></label><p class="muted">Max draws this panel from the script; here it is a placeholder of the right size.</p>` : '')
+    + `<div class="row"><button id="fsHide">Remove from interface</button><button id="fsPatch">Show in patch</button></div>`, (b) => {
+    if (script) b.querySelector('#fsFile').onchange = (e) => { const v = e.target.value.trim().replace(/\s+/g, '_'); if (v) { n.syntax = `${n.ref} ${v}`; commit(`Script set: ${v}.`); } };
+    b.querySelector('#fsHide').onclick = () => { n.hideUI = true; closeSheet(); commit(`${n.name} is out of the interface. Add it back from "Not shown".`); };
+    b.querySelector('#fsPatch').onclick = () => { closeSheet(); setFace(false); sel = { type: 'node', id: n.id }; render(); };
+  });
+}
 
 // ---------- sheets ----------
 function openSheet(html, bind) { $('sheetBody').innerHTML = html; $('sheet').hidden = false; $('scrim').hidden = false; $('sheet').scrollTop = 0; bind?.($('sheetBody')); }
@@ -561,14 +685,22 @@ $('undoBtn').onclick = undo;
 $('lockBtn').onclick = () => {
   locked = !locked; $('lockBtn').setAttribute('aria-pressed', locked); $('lockBtn').textContent = locked ? 'Edit' : 'Play';
   armed = null; cands = []; sel = null;
-  if (!locked) { stopSim(); vals.clear(); mem.clear(); }
-  render(); status(locked ? 'Playing: tap toggles and buttons, drag sliders, dials and numbers. Values show beside each box.' : 'Editing.');
+  if (!locked) { stopSim(); sndStop(); vals.clear(); mem.clear(); }
+  const loud = locked && sndBuild();
+  if (loud) sndPower(true);
+  render(); status(!locked ? 'Editing.' : loud ? 'Playing with sound (quiet, limited). Tap the speaker box to mute. On iPhone, silent mode mutes it.' : 'Playing: tap toggles and buttons, drag sliders, dials and numbers. Values show beside each box.');
 };
 $('title').onchange = () => { state.title = $('title').value.trim() || 'Untitled patch'; commit('Renamed the patch.'); };
 document.addEventListener('keydown', (e) => {
   if ((e.metaKey || e.ctrlKey) && e.key === 'z' && !e.target.closest('input,textarea')) { e.preventDefault(); undo(); }
   if (e.key === 'Escape') { closeSheet(); armed = null; cands = []; render(); }
+  if ((e.key === 'Backspace' || e.key === 'Delete') && sel?.type === 'nodes' && !e.target.closest('input,textarea')) { e.preventDefault(); deleteSelected(); }
 });
+$('viewSeg').onclick = (e) => { const b = e.target.closest('[data-v]'); if (b && (b.dataset.v === 'face') !== faceView) setFace(b.dataset.v === 'face'); };
+$('faceBar').addEventListener('click', faceBarClick);
+$('faceBar').addEventListener('change', (e) => { if (e.target.matches('#fW,#fH')) faceBarSize(e); });
+$('multiDel').onclick = deleteSelected;
+$('multiClear').onclick = () => { sel = null; render(); status(''); };
 let touched = false;
 $('stage').addEventListener('pointerdown', () => { touched = true; }, { capture: true });
 const ro = new ResizeObserver(() => (touched ? applyView() : fit())); ro.observe($('stage'));

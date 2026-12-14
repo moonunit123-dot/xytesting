@@ -124,3 +124,20 @@ test('every device builds clean and is a valid Lab patch', async () => {
     assert.deepEqual([r.errors, r.warnings], [[], []], d.name);
   }
 });
+
+test('interface frame exports as Max presentation mode', () => {
+  const s = { nodes: [
+    { id: 1, ref: 'live.dial', x: 20, y: 20, name: 'Level', syntax: 'live.dial', desc: '', on: true, p: [10, 12] },
+    { id: 2, ref: 'v8ui', x: 120, y: 20, name: 'Panel', syntax: 'v8ui knob.js', desc: '', on: true, p: [70, 12] },
+    { id: 3, ref: '*~', x: 20, y: 120, name: 'Gain', syntax: '*~', desc: '', on: true },
+    { id: 4, ref: 'toggle', x: 200, y: 20, name: 'Hidden', syntax: 'toggle', desc: '', on: true, p: [0, 0], hideUI: true },
+  ], edges: [], notes: [], collection: [], next: 5, face: { kind: 'live', w: 300, h: 169 } };
+  assert.ok(validState(s));
+  const m = toMaxpat(s).patcher, box = (id) => m.boxes.find((b) => b.box.id === 'obj-' + id).box;
+  assert.equal(m.openinpresentation, 1); assert.equal(m.devicewidth, 300);
+  assert.deepEqual(box(1).presentation_rect, [10, 12, 44, 48]);
+  assert.equal(box(2).filename, 'knob.js'); assert.equal(box(2).presentation, 1);
+  assert.equal(box(3).presentation, undefined); assert.equal(box(4).presentation, undefined);
+  assert.deepEqual(checkPatch(s).errors, []);
+  assert.equal(toMaxpat({ ...s, face: undefined }).patcher.openinpresentation, undefined);
+});

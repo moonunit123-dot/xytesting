@@ -64,12 +64,15 @@ The first Lab (`../index.html`, dark, browser storage only) is kept as the origi
 
 A phone-sized sketchbook for the same patches, published as a private Claude artifact: https://claude.ai/artifact/XiTa9kVtHwsuCyU9rVzcoE
 
+- **Touch:** one finger taps, drags boxes and wires, and on empty space draws a selection box (drag one selected box to move them all; Delete removes them). Two fingers move and pinch-zoom the view. Dragging a wire, box or selection near the edge slides the view along. With a mouse: wheel or trackpad to move, Space or middle button to drag the view.
 - Drag from an output (bottom tab) to an input (top tab). Wires snap and turn green, amber or red with the reason; a tap on an output shows faded suggestions. Drag a wire off an input to disconnect it (as in Audulus).
 - Play locks the patch: tap toggles and buttons, drag sliders, dials and numbers, and watch values move.
 - Export copies the Lab file (lab-state.json, opens in the desktop Lab via Import), the .maxpat, the v8 builder script or the message list. Import pastes a Lab file back in.
 - Each node also shows its nearest Audulus idea.
 - **+** adds common boxes, any object, or a device: Filter, Step sequencer, LFO, ADSR, Oscillator (with a wave viewer) and Utility. A device goes in as one box (tap it to unpack) or straight in as its patch. Devices live in `library.mjs` (`devices`), so the desktop Lab and tests share them; each builds with no errors or warnings.
 - Source: `tools/companion/`. `npm run companion` builds `dist/field-companion.html` with the Lab's own `library.mjs`, `rules.mjs` and `patch.mjs` inlined, so exports match the desktop Lab exactly. Republish that file to update the artifact.
+- **Interface (Max presentation mode):** the Patching | Interface switch shows only the controls inside a frame: a Live device (169 px tall, width yours) or a Max window (both sizes yours). Drag them into place; comments and messages can be added from "Not shown"; + v8ui / + jsui add script panels that show as "insert v8ui · panel.js" placeholders. The .maxpat export carries it: `presentation_rect` per control, `openinpresentation`, and `devicewidth` for Live.
+- **Sound in Play:** `cycle~`, `saw~`, `rect~`, `tri~`, `phasor~` and `noise~` sound through `*~`, `+~`, `selector~`, `lores~`, `line~`/`sig~`/`adsr~` into `ezdac~`, `dac~` or `plugout~`. The browser's own audio engine does the work (no C++ or WebAssembly needed); `tools/companion/audio.js` only wires it to match the patch. Quiet by default with a limiter; tap the speaker box to mute; `scope~` draws the real wave. On iPhone, silent mode mutes it.
 - **Math tab:** one representative 0 to 100 slider. Buffer (grey hatch), hold range (amber), steps (green ticks), cap (red hatch) and output range (orange) are drawn on it; a graph shows the bent line of what it sends, and a second the smoothing ramp. Presets, then Add to patch builds the matching Max chain (`zmap`, `expr`, `scale`, `clip`, `pack`, `line~`). Source: `tools/companion/math.js`.
 - Patches are kept in the phone's browser only. Export to keep or move one.
 

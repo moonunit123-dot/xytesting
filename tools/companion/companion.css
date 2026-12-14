@@ -120,3 +120,27 @@ pre{background:var(--paper);border:1px solid var(--rule);padding:10px;margin:6px
 .mex{display:flex;flex-direction:column;gap:2px}
 #xLaws{flex-wrap:wrap}#xLaws button{flex:1 1 45%;min-height:40px;border-left:1px solid var(--rule)}
 .mtop>div{min-width:0}
+
+/* selection box, view switch, interface frame */
+#marq{position:absolute;border:1px dashed var(--accent);background:color-mix(in srgb,var(--accent) 8%,transparent);pointer-events:none}
+.overlay{position:absolute;z-index:4}
+#viewSeg{left:8px;top:8px;display:flex;border:1px solid var(--rule);border-radius:2px;overflow:hidden;background:var(--sheet)}
+#viewSeg button{min-height:32px;border:0;border-radius:0;padding:0 12px;font-size:13px;background:transparent}
+#viewSeg button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+#faceBar{left:8px;right:8px;top:48px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px}
+#faceBar .seg button{min-height:32px;font-size:13px;white-space:nowrap;padding:0 10px}
+#faceBar label{display:flex;align-items:center;gap:4px;color:var(--ink2)}
+#faceBar input{width:62px;min-height:32px;padding:0 6px}
+#faceBar>button{min-height:32px;padding:0 10px;font-size:13px}
+#faceBar .tray{flex-basis:100%;display:flex;gap:6px;overflow-x:auto;align-items:center}
+#faceBar .tray button{min-height:28px;font-size:12px;white-space:nowrap;border-style:dashed}
+#multi{right:8px;top:8px;display:flex;gap:6px;align-items:center;background:var(--sheet);border:1px solid var(--accent);border-radius:2px;padding:3px 3px 3px 10px;font-size:13px}
+#multi button{min-height:30px;padding:0 10px;font-size:13px}
+.frame{position:absolute;left:0;top:0;background:var(--sheet);border:1px solid var(--ink);box-shadow:0 0 0 4px var(--paper2)}
+.flab{position:absolute;left:0;top:-20px;font-size:11px;color:var(--ink3);white-space:nowrap}
+body.face .port,body.face .val{display:none}
+body.face .node:not([data-c="live.dial"]) .nm{visibility:hidden}
+body.face .box.idea{border-color:transparent}
+.node.outside .box{outline:2px solid var(--bad);outline-offset:2px}
+.box[class*=ui]>svg{display:block}
+#faceBar .seg{margin:0}

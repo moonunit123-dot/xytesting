@@ -310,6 +310,26 @@ E({ id: 'adsr~', name: 'Envelope', key: 'N', cat: 'Sources', maxclass: 'newobj',
   meaning: 'Attack, decay, sustain, release. A number above 0 starts it (its size sets the peak); 0 lets it go.', args: 'adsr~ <attack ms> <decay ms> <sustain 0 to 1> <release ms>',
   inputs: [p('velocity: start / 0 releases', 'mixed'), p('attack ms (cold)'), p('decay ms (cold)'), p('sustain (cold)'), p('release ms (cold)')], outputs: [p('envelope', 'signal')],
   msg: { in: '0.8 and 0', out: 'signal~' }, js: '// audio: stays a Max object', related: ['*~'] });
+E({ id: 'noise~', name: 'White noise', key: 'N', cat: 'Sources', maxclass: 'newobj', syntax: 'noise~',
+  meaning: 'Random values every sample: a hiss with every frequency at once.', args: 'None.',
+  inputs: [p('ignored', 'mixed')], outputs: [p('noise', 'signal')],
+  msg: { in: '-', out: 'signal~' }, js: '// audio: stays a Max object', related: ['lores~', '*~'] });
+E({ id: '+~', name: 'Signal add / mix', key: 'N', cat: 'Signal', maxclass: 'newobj', syntax: '+~',
+  meaning: 'Adds two signals together: the simplest mixer. A number adds a fixed offset.', args: 'Offset to add.',
+  inputs: [p('signal', 'signal'), p('signal or offset', 'mixed')], outputs: [p('sum', 'signal')],
+  msg: { in: 'signal + signal', out: 'signal' }, js: '// stays in MSP', related: ['*~'] });
+E({ id: 'ezdac~', name: 'Speaker button', key: 'N', cat: 'Signal', maxclass: 'ezdac~', syntax: 'ezdac~',
+  meaning: 'Sends audio to your speakers. Click it to switch sound on and off.', args: 'None.',
+  inputs: [p('left', 'signal'), p('right', 'signal')], outputs: [],
+  msg: { in: 'signal, signal', out: '-' }, js: '// device I/O stays native', related: ['dac~', '*~'] });
+E({ id: 'dac~', name: 'Audio out', key: 'N', cat: 'Signal', maxclass: 'newobj', syntax: 'dac~',
+  meaning: 'Sends audio to your speakers. start and stop switch sound on and off.', args: 'Output channels, default 1 2.',
+  inputs: [p('left, start / stop', 'signal'), p('right', 'signal')], outputs: [],
+  msg: { in: 'start', out: '-' }, js: '// device I/O stays native', related: ['ezdac~', '*~'] });
+E({ id: 'jsui', name: 'JavaScript UI (classic)', key: 'N', cat: 'Scripts', maxclass: 'jsui', syntax: 'jsui field_ui.js',
+  meaning: 'The older js engine version of v8ui: draws a custom control from a script.', args: 'Script file.',
+  inputs: [p('message')], outputs: [p('message')],
+  msg: { in: 'set 0.5', out: '0.5' }, js: 'mgraphics.init();\nfunction paint() {\n  mgraphics.rectangle(0, 0, box.rect[2] - box.rect[0], box.rect[3] - box.rect[1]);\n  mgraphics.stroke();\n}', related: ['v8ui'] });
 // --- MIDI and sequencing ------------------------------------------------------
 E({ id: 'counter', name: 'Counter', key: 'N', cat: 'MIDI', maxclass: 'newobj', syntax: 'counter 1 8',
   meaning: 'Counts up on each bang and wraps round. With two numbers they are the lowest and highest.', args: 'counter <min> <max>',
@@ -342,7 +362,7 @@ E({ id: 'midiparse', name: 'MIDI bytes to notes', key: 'N', cat: 'MIDI', maxclas
 export const lib = Object.fromEntries(entries.map((e) => [e.id, e]));
 
 // Default sizes of Max's UI objects [width, height], so the Lab draws them and Build places them alike.
-export const UI_SIZE = { toggle: [24, 24], button: [24, 24], slider: [20, 100], number: [50, 22], flonum: [56, 22], 'live.dial': [44, 48], v8ui: [64, 64], 'scope~': [130, 80], multislider: [120, 60] };
+export const UI_SIZE = { toggle: [24, 24], button: [24, 24], slider: [20, 100], number: [50, 22], flonum: [56, 22], 'live.dial': [44, 48], v8ui: [64, 64], jsui: [64, 64], 'ezdac~': [36, 36], 'scope~': [130, 80], multislider: [120, 60] };
 
 // Does this box send decimals? Used to warn when floats land in whole-number boxes.
 export const sendsFloat = (n) => {

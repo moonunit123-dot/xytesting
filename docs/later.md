@@ -16,3 +16,13 @@ Logged 14 Dec 2026. Parked by Paddy: do these in the desktop Lab (`tools/lab/`) 
 ## 3. Ranges on wires (about 30 min)
 - From any box or wire, trace the chain upstream and draw it as stacked, aligned number lines with a probe (mock shown in chat 14 Dec).
 - Hatched where a clip cuts off, crossing lines for flipped ranges, steps for whole-number boxes, the inlet's useful range as a green band.
+
+## 4. Two-finger view and selection box in the Lab (about 15 min)
+- Same touch rules as the companion: one finger selects and drags, two fingers move and zoom, edge push while dragging. Mouse: empty drag draws the selection box, wheel or Space to move.
+
+## 5. Interface frame in the Lab (about 30 min)
+- Patching | Interface switch, Live device or Max window frame, drag controls, + v8ui / + jsui placeholders. `toMaxpat` already writes `presentation_rect`, `openinpresentation` and `devicewidth` from `state.face` and `n.p`, so this is UI only.
+
+## 6. Sound in the Lab (about 15 min)
+- Reuse `tools/companion/audio.js` (Web Audio) in the Lab's Play mode; move it to `tools/lab/` so both share one copy.
+
