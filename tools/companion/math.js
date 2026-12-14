@@ -164,11 +164,11 @@ function initMath() {
   initXfade();
 }
 function showTab(t) {
-  const m = t === 'math';
-  $('math').hidden = !m; for (const id of ['stage', 'status']) $(id).hidden = m; document.querySelector('.bar').hidden = m;
-  $('title').hidden = m; $('checkBtn').hidden = m;
+  const m = t === 'math', c = t === 'console', pt = !m && !c;
+  $('math').hidden = !m; $('console').hidden = !c; for (const id of ['stage', 'status']) $(id).hidden = !pt; document.querySelector('.bar').hidden = !pt;
+  $('title').hidden = !pt; $('checkBtn').hidden = !pt;
   document.querySelectorAll('.tabs button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.tab === t));
-  if (m) { mathAll(); } else { render(); }
+  if (m) mathAll(); else if (c) consoleAll(); else render();
 }
 document.querySelector('.tabs').onclick = (e) => { const b = e.target.closest('[data-tab]'); if (b) showTab(b.dataset.tab); };
 

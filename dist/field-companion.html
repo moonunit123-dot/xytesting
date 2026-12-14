@@ -153,11 +153,70 @@ body.face .box.idea{border-color:transparent}
 .box[class*=ui]>svg{display:block}
 #faceBar .seg{margin:0}
 
+/* console: trace snippets of the patch */
+#console{flex:1;overflow:auto;padding:12px 16px calc(24px + var(--safeb));max-width:760px;width:100%;margin:0 auto;display:flex;flex-direction:column}
+#console h3{font-size:13px;font-weight:600;color:var(--ink2);margin:16px 0 6px}
+#cSrc{font:16px var(--sans);color:var(--ink);background:var(--sheet);border:1px solid var(--rule);border-radius:2px;min-height:44px;padding:0 10px;width:100%}
+.ctools{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0 4px}
+.ctools .seg{margin:0}.ctools button{min-height:40px;font-size:14px;padding:0 12px}
+#cNote{font-size:13px;margin:2px 0 8px}
+.ced{display:grid;background:var(--sheet);border:1px solid var(--rule);border-radius:2px}
+.ced:focus-within{outline:2px solid var(--accent);outline-offset:1px}
+.ced.done{border-color:var(--good);box-shadow:0 0 0 2px color-mix(in srgb,var(--good) 30%,transparent)}
+.ced>*{grid-area:1/1;margin:0;padding:10px 12px;font:16px/1.5 var(--mono);font-variant-ligatures:none;letter-spacing:0;white-space:pre-wrap;word-break:break-all;overflow-wrap:anywhere;tab-size:2;border:0;border-radius:0;background:transparent;min-height:120px;width:100%}
+#cLayer{color:var(--ink);pointer-events:none;max-height:none;overflow:hidden}
+#cEd{color:transparent;-webkit-text-fill-color:transparent;caret-color:var(--ink);resize:none;overflow:hidden;outline:none;-webkit-appearance:none;appearance:none}
+#cEd::placeholder{color:var(--ink3);-webkit-text-fill-color:var(--ink3)}
+#cEd::selection{background:color-mix(in srgb,var(--accent) 25%,transparent)}
+.k-kw{color:light-dark(#7A4FB5,#C9A4F5)}.k-st{color:light-dark(#4F7A2E,#B7DB94)}.k-nu{color:light-dark(#A85A12,#F3BC82)}.k-sym{color:light-dark(#1F7896,#8BD6EF)}.k-cm{color:var(--ink3)}.k-ar{color:var(--accent)}
+.gh{opacity:.36}
+.bad{background:color-mix(in srgb,var(--bad) 28%,transparent);color:var(--bad)}
+.cassist{margin:10px 0 4px;padding:12px;border:1px dashed var(--rule);border-radius:2px;background:var(--paper)}
+.cassist .ht{font-size:11px;text-transform:uppercase;letter-spacing:1px;color:var(--ink3)}
+.cassist p{font-size:14px;margin:5px 0}.cassist .cprog{font:13px var(--mono);color:var(--ink2)}.cassist .cfoot{font-size:12px}
+.cassist pre{margin:8px 0;max-height:none;white-space:pre-wrap;word-break:break-all;color:var(--ink2)}
+.cassist .row{margin:4px 0}.cassist button{min-height:40px;font-size:14px}
+.phr{display:flex;flex-wrap:wrap;gap:6px}
+.phr span{display:inline-flex;border:1px solid var(--rule);border-radius:18px;overflow:hidden;background:var(--sheet)}
+.phr button{border:0;border-radius:0;min-height:36px;font:13px var(--mono);padding:0 10px}
+.phr button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+.phr button.x{font:13px var(--sans);color:var(--ink3);border-left:1px solid var(--rule)}
+.ckey{max-height:none;white-space:pre-wrap;font-size:13px}
+.ckeys{position:sticky;bottom:0;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;padding:6px 0;background:var(--paper);border-top:1px solid var(--rule);margin-top:auto;z-index:2}
+.ckeys button{min-height:42px;padding:0;font:17px var(--mono)}
+@media (max-width:440px){#checkTxt{display:none}.pill{padding:0 12px}.tabs button{padding:0 10px}}
+
+
+#cMode{margin:0 0 10px}#cMode button[data-m=practice][aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff}
+/* Console, Practice mode */
+#practice{--lang:var(--accent)}
+#practice[data-lang=dsp]{--lang:var(--good)}#practice[data-lang=cpp]{--lang:var(--smooth)}#practice[data-lang=html]{--lang:var(--hold)}
+#pLangs button[aria-pressed=true]{background:var(--lang);border-color:var(--lang);color:#fff}
+#pNote{margin:6px 0 8px;font-size:13px}
+.ped{position:relative;border:1px solid var(--rule);border-left:4px solid var(--lang);background:var(--sheet);height:min(46vh,360px)}
+.ped pre,.ped textarea{position:absolute;inset:0;margin:0;padding:10px;font:15px/1.5 var(--mono);white-space:pre;overflow:auto;tab-size:2;border:0;border-radius:0;letter-spacing:0}
+.ped pre{color:var(--ink);pointer-events:none;overflow:hidden}
+.ped textarea{background:transparent;color:transparent;caret-color:var(--ink);resize:none;-webkit-text-fill-color:transparent}
+.ped textarea::selection{background:color-mix(in srgb,var(--lang) 30%,transparent)}
+.k-com{color:var(--ink3);font-style:italic}.k-str{color:var(--good)}.k-num{color:var(--smooth)}.k-key{color:var(--accent);font-weight:600}
+.k-fn{color:var(--ink);font-weight:600}.k-sig{color:var(--hold);font-weight:600}.k-unk{text-decoration:underline wavy var(--maybe);text-underline-offset:3px}
+.k-tag{color:var(--accent)}.k-attr{color:var(--smooth)}.k-pun{color:var(--ink3)}.k-ghost{color:var(--ink3);opacity:.6}
+#pHint{min-height:40px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0}
+#pHint p{margin:0;font-size:13px;color:var(--ink2);flex-basis:100%}
+#pHint button,.cstarters button{min-height:34px;padding:0 10px;font-size:13px;display:inline-flex;gap:6px;align-items:center;max-width:100%}
+#pHint button span{color:var(--lang)}#pHint code,.cstarters code{font:13px var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cstarters{display:flex;flex-wrap:wrap;gap:6px}
+.pverdict{padding:8px 10px;border-left:4px solid var(--good);background:var(--paper2);font-size:14px}
+.pverdict b{margin-right:4px}.pverdict.good b{color:var(--good)}.pverdict.maybe{border-left-color:var(--maybe)}.pverdict.maybe b{color:var(--maybe)}.pverdict.bad{border-left-color:var(--bad)}.pverdict.bad b{color:var(--bad)}
+#pIssues .issue{display:flex;gap:8px;align-items:center;font-size:13px;margin-top:6px}
+#pIssues .issue span{flex:1}#pIssues button{min-height:32px;padding:0 10px;font-size:13px;flex:none}
+#pIssues .cline{border:0;background:none;color:var(--ink2);font:12px var(--mono);padding:0;min-height:0;text-decoration:underline}
+
 </style>
 </head>
 <body>
 <header class="top">
-  <nav class="tabs" aria-label="View"><button data-tab="patch" aria-pressed="true">Patch</button><button data-tab="math" aria-pressed="false">Math</button></nav>
+  <nav class="tabs" aria-label="View"><button data-tab="patch" aria-pressed="true">Patch</button><button data-tab="math" aria-pressed="false">Math</button><button data-tab="console" aria-pressed="false">Console</button></nav>
   <input id="title" aria-label="Patch title" spellcheck="false">
   <button id="checkBtn" class="pill" aria-label="Check the patch"><i id="checkDot"></i><span id="checkTxt">Check</span></button>
 </header>
@@ -203,6 +262,43 @@ body.face .box.idea{border-color:transparent}
   <pre id="xChain"></pre>
   <div class="row"><button class="primary" id="xAdd">Add to patch</button><button id="xCopy">Copy</button><span id="xMsg" class="muted" style="align-self:center"></span></div>
   </div>
+</section>
+
+<section id="console" hidden aria-label="Console">
+  <div class="seg" id="cMode"><button data-m="script">Script</button><button data-m="trace">Trace</button><button data-m="practice">Practice</button></div>
+  <div id="cMain">
+  <label class="mlab" for="cSrc">Snippet from your patch</label>
+  <select id="cSrc"></select>
+  <div class="ctools"><button id="cReset">Reset</button><button id="cCopy">Copy</button><button id="cSave">Save as phrase</button><button id="cAdd">Add to patch</button></div>
+  <p id="cNote" class="muted"></p>
+  <div class="ced"><pre id="cLayer" aria-hidden="true"></pre><textarea id="cEd" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="Snippet editor"></textarea></div>
+  <span id="cMsg" class="muted" role="status" style="font-size:13px;min-height:18px;margin-top:4px"></span>
+  <div id="cAssist" class="cassist" aria-live="polite"></div>
+  <h3>My phrases</h3>
+  <div id="cPhrases" class="phr"></div>
+  <h3>Colour key</h3>
+  <pre class="ckey"><span class="k-kw">object or keyword</span>  [pack  const  function
+<span class="k-nu">number</span>  0.  50  127
+<span class="k-ar">placeholder</span>  $f1  $1
+<span class="k-st">text in quotes</span>  "build"
+<span class="k-sym">symbol</span>  [ ] ( ) { } ; ~ . -&gt;
+<span class="k-cm">comment</span>  // a note
+<span class="bad">wrong</span>  <span class="gh">faded: still to type</span></pre>
+  <p class="muted" style="font-size:13px">Nothing here runs. Max text in brackets draws a box; in Max you type only what is inside.</p>
+  </div>
+  <div id="practice" hidden>
+  <div id="pLangs" class="seg"></div>
+  <p id="pNote" class="muted"></p>
+  <div class="ped"><pre id="pHl" aria-hidden="true"></pre><textarea id="pEd" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="Practice code"></textarea></div>
+  <div id="pHint" aria-live="polite"></div>
+  <div id="pVerdict" class="pverdict" role="status"></div>
+  <div id="pIssues"></div>
+  <div class="row"><button id="pFixAll" class="primary" hidden>Fix all</button><button id="pCopy">Copy</button><button id="pReset">Example</button><button id="pClear">Clear</button></div>
+  <h3>Common lines</h3>
+  <div id="pStarters" class="cstarters"></div>
+  <p class="muted">This checks spelling and shape only. Nothing is run or compiled, so a tick means "should work", not "tested".</p>
+  </div>
+  <div id="cKeys" class="ckeys" hidden aria-label="Symbol keys"><button data-k="  " aria-label="Tab: two spaces">⇥</button><button data-k="~">~</button><button data-k="[">[</button><button data-k="]">]</button><button data-k="{">{</button><button data-k="}">}</button><button data-k="(">(</button><button data-k=")">)</button><button data-k=";">;</button><button data-k="$">$</button><button data-k='"'>"</button></div>
 </section>
 
 <p id="status" role="status" aria-live="polite"></p>
@@ -273,6 +369,12 @@ E({ id: 'slider', name: 'Slider', key: 'S', cat: 'Boxes', maxclass: 'slider', sy
   msg: { in: '64', out: '64' },
   js: 'outlet(0, Math.round(pos * 127));',
   related: ['scale', 'zmap'] });
+E({ id: 'pictslider', name: 'XY pad', key: 'N', cat: 'Boxes', maxclass: 'pictslider', syntax: 'pictslider',
+  meaning: "Max's stock XY control. Drag the knob: left outlet sends x, right sends y, 0 to 127 each.", args: 'Inspector: horizontal and vertical range, knob and background pictures.',
+  inputs: [p('x'), p('y')], outputs: [p('x'), p('y')],
+  msg: { in: 'drag', out: '64 and 32' },
+  js: 'outlet(1, Math.round((1 - py) * 127));\noutlet(0, Math.round(px * 127));',
+  related: ['pack', 'scale', 'slider'] });
 E({ id: 'comment', name: 'Comment', key: 'C', cat: 'Boxes', maxclass: 'comment', syntax: 'Comment',
   meaning: 'Text on the patch. Does nothing.', args: 'Text.',
   inputs: [], outputs: [],
@@ -589,7 +691,7 @@ E({ id: 'midiparse', name: 'MIDI bytes to notes', key: 'N', cat: 'MIDI', maxclas
 const lib = Object.fromEntries(entries.map((e) => [e.id, e]));
 
 // Default sizes of Max's UI objects [width, height], so the Lab draws them and Build places them alike.
-const UI_SIZE = { toggle: [24, 24], button: [24, 24], slider: [20, 100], number: [50, 22], flonum: [56, 22], 'live.dial': [44, 48], v8ui: [64, 64], jsui: [64, 64], 'ezdac~': [36, 36], 'scope~': [130, 80], multislider: [120, 60] };
+const UI_SIZE = { toggle: [24, 24], button: [24, 24], slider: [20, 100], pictslider: [100, 100], number: [50, 22], flonum: [56, 22], 'live.dial': [44, 48], v8ui: [64, 64], jsui: [64, 64], 'ezdac~': [36, 36], 'scope~': [130, 80], multislider: [120, 60] };
 
 // Does this box send decimals? Used to warn when floats land in whole-number boxes.
 const sendsFloat = (n) => {
@@ -717,7 +819,7 @@ function outRange(state, n, o, depth = 0) {
   if (!n || depth > 6) return null;
   const a = args(n);
   switch (n.ref) {
-    case 'slider': return [0, 127, true];
+    case 'slider': case 'pictslider': return [0, 127, true];
     case 'toggle': return [0, 1, true];
     case 'random': return Number.isFinite(a[0]) ? [0, a[0] - 1, true] : null;
     case 'scale': case 'zmap': return a.length >= 4 && a.every(Number.isFinite) ? [Math.min(a[2], a[3]), Math.max(a[2], a[3]), !sendsFloat(n)] : null;
@@ -825,6 +927,7 @@ function rateCable(state, a, o, b, i, { existing = false } = {}) {
 
 // Boxes worth adding after an outlet: shown as faded suggestions.
 const NEXT = {
+  pictslider: [['scale', 'scale 0 127 0. 1.', 'make x or y 0 to 1'], ['pack', 'pack 0 0', 'join x and y into one list'], ['number', 'number', 'see the value']],
   slider: [['scale', 'scale 0 127 0. 1.', 'make it 0 to 1'], ['number', 'number', 'see the value']],
   toggle: [['metro', 'metro 250', 'start a pulse'], ['gate', 'gate 1', 'open a gate']],
   metro: [['button', 'button', 'see the pulse'], ['random', 'random 12', 'a random number each pulse']],
@@ -876,7 +979,7 @@ const { nid, toMaxpat, checkPatch, toV8Builder, messageTrace, contextText } = ((
 
 
 
-const UI = new Set(['number', 'flonum', 'message', 'button', 'toggle', 'slider', 'comment', 'live.dial', 'v8ui', 'jsui']);
+const UI = new Set(['number', 'flonum', 'message', 'button', 'toggle', 'slider', 'pictslider', 'comment', 'live.dial', 'v8ui', 'jsui']);
 const nid = (n) => 'N' + String(n.id).padStart(3, '0');
 const boxId = (n) => 'obj-' + n.id;
 const escapeText = (t) => t.replace(/([,;])/g, '\\$1');
@@ -1034,7 +1137,7 @@ const fmtN = (v) => typeof v === 'number' ? (Number.isInteger(v) ? String(v) : v
 
 // Nearest idea in Audulus, where every wire is a signal and there are no hot or cold inlets.
 const AU = {
-  slider: 'Knob node (Audulus has no slider node; a Knob does the job)', 'live.dial': 'Knob node', toggle: 'Trigger node set to toggle',
+  pictslider: 'Two Knob nodes (one for x, one for y)', slider: 'Knob node (Audulus has no slider node; a Knob does the job)', 'live.dial': 'Knob node', toggle: 'Trigger node set to toggle',
   button: 'Trigger node (momentary)', number: 'Value node to show it, Constant node to hold it', flonum: 'Value node to show it, Constant node to hold it',
   int: 'Expression node: floor(x)', float: 'Constant node', message: 'Constant node', comment: 'Text node',
   scale: 'Expression node: lo + x * (hi - lo)', zmap: 'Expression node: clamp((x - a) / (b - a), 0, 1)', clip: 'Expression node: clamp(x, lo, hi)',
@@ -1132,6 +1235,8 @@ function face(n) {
   if (c === 'button') return svg(w, h, '<circle cx="12" cy="12" r="7.5" fill="none" stroke="currentColor" stroke-width="1.5"/>');
   if (c === 'slider') { const f = Math.max(0, Math.min(1, (v ?? 64) / 127)), y = 4 + (h - 8) * (1 - f);
     return svg(w, h, `<rect x="7" y="4" width="6" height="${h - 8}" fill="none" stroke="var(--ink3)"/><rect x="7" y="${y}" width="6" height="${h - 4 - y}" fill="currentColor"/><rect x="2" y="${y - 2}" width="16" height="4" fill="currentColor"/>`); }
+  if (c === 'pictslider') { const m = mem.get(n.id) || {}, x = 4 + (w - 8) * (m.x ?? 64) / 127, y = 4 + (h - 8) * (1 - (m.y ?? 64) / 127);
+    return svg(w, h, `<rect x="4" y="4" width="${w - 8}" height="${h - 8}" fill="var(--paper2)" stroke="var(--ink3)"/><line x1="${x}" y1="4" x2="${x}" y2="${h - 4}" stroke="var(--rule)"/><line x1="4" y1="${y}" x2="${w - 4}" y2="${y}" stroke="var(--rule)"/><circle cx="${x}" cy="${y}" r="6" fill="currentColor"/><text x="${w - 6}" y="${h - 7}" text-anchor="end" font-size="8" fill="var(--ink3)" font-family="monospace">${Math.round(m.x ?? 64)} ${Math.round(m.y ?? 64)}</text>`); }
   if (c === 'live.dial') { const f = Math.max(0, Math.min(1, (v ?? 51) / 127)), r = 12, cx = 22, cy = 25, a0 = 0.75 * Math.PI, a1 = 2.25 * Math.PI, a = a0 + (a1 - a0) * f;
     const pt = (t) => `${(cx + r * Math.cos(t)).toFixed(1)} ${(cy + r * Math.sin(t)).toFixed(1)}`;
     return svg(w, h, `<path d="M${pt(a0)} A${r} ${r} 0 1 1 ${pt(a1)}" fill="none" stroke="var(--rule)" stroke-width="3"/><path d="M${pt(a0)} A${r} ${r} 0 ${a - a0 > Math.PI ? 1 : 0} 1 ${pt(a)}" fill="none" stroke="currentColor" stroke-width="3"/><text x="22" y="46" text-anchor="middle" font-size="8" fill="currentColor" font-family="monospace">${esc(fmtN(v ?? 51))}</text>`); }
@@ -1168,7 +1273,7 @@ function nodeHTML(n, ghost) {
     const sn = cd && drag?.snap && drag.snap.n.id === n.id && drag.snap.i === j;
     return `<i class="port ${dir} ${kind === 'cold' ? 'cold' : kind === 'signal' ? 'signal' : ''} ${cd ? 'cand-' + cd.level : ''} ${sn ? 'snap' : ''}" style="left:${portX(n, j, list.length) - n.x}px"></i>`;
   }).join('');
-  const v = vals.get(n.id), showVal = v !== undefined && !['number', 'flonum', 'live.dial', 'slider', 'toggle', 'scope~', 'multislider'].includes(c) && !n.device;
+  const v = vals.get(n.id), showVal = v !== undefined && !['number', 'flonum', 'live.dial', 'slider', 'pictslider', 'toggle', 'scope~', 'multislider'].includes(c) && !n.device;
   const fv = faceView && ghost === undefined, outside = fv && (n.p[0] + W(n) > state.face.w || n.p[1] + H(n) > state.face.h);
   const klass = ['node', ghost !== undefined ? 'ghost' : '', (sel?.type === 'node' && sel.id === n.id) || (sel?.type === 'nodes' && sel.ids.includes(n.id)) ? 'sel' : '', n.on === false ? 'off' : '', outside ? 'outside' : ''].join(' ');
   return `<div class="${klass}" data-id="${ghost !== undefined ? '' : n.id}" data-c="${esc(c)}" ${ghost !== undefined ? `data-ghost="${ghost}"` : ''} style="left:${fv ? n.p[0] : n.x}px;top:${fv ? n.p[1] - 16 : n.y}px">`
@@ -1321,6 +1426,10 @@ function recv(n, i, v, d) {
     case 'toggle': m.v = v === 'bang' ? (m.v ? 0 : 1) : num ? 1 : 0; out(0, m.v); break;
     case 'button': flash(n); out(0, 'bang'); break;
     case 'slider': m.v = Math.max(0, Math.min(127, Math.trunc(num) || 0)); out(0, m.v); break;
+    case 'pictslider': { const c7 = (x) => Math.max(0, Math.min(127, Math.round(x) || 0));
+      if (v === 'bang') { send(n, 1, m.y ?? 64, d); send(n, 0, m.x ?? 64, d); break; }
+      if (i === 1) { m.y = c7(num); send(n, 1, m.y, d); } else { m.x = c7(num); send(n, 0, m.x, d); }
+      show(n, `${m.x ?? 64} ${m.y ?? 64}`); break; }
     case 'live.dial': m.v = Math.max(0, Math.min(127, num || 0)); show(n, m.v); send(n, 1, m.v / 127, d); send(n, 0, m.v, d); break;
     case 'scale': case 'zmap': {
       const a = m.args || (m.args = (n.ref === 'scale' ? [0, 127, 0, 1] : [0, 127, 0, 1]).map((x, j) => w[j] !== undefined ? +w[j] : x));
@@ -1364,17 +1473,24 @@ function play(n, e, phase) {
     if (c === 'toggle') recv(n, 0, 'bang', 0);
     else if (c === 'button' || c === 'message') recv(n, 0, 'bang', 0);
     else if (c === 'slider') { const w = toWorld(e); recv(n, 0, Math.round(127 * (1 - (w[1] - boxT(n) - 4) / (H(n) - 8))), 0); }
+    else if (c === 'pictslider') setXY(n, e);
     if (c === 'multislider') { setStep(n, e); return true; }
-    return ['slider', 'live.dial', 'number', 'flonum'].includes(c);
+    return ['slider', 'pictslider', 'live.dial', 'number', 'flonum'].includes(c);
   }
   const dy = (m.y0 - e.clientY) / view.z;
   if (c === 'multislider') return setStep(n, e);
+  if (c === 'pictslider') return setXY(n, e);
   if (c === 'slider') { const w = toWorld(e); recv(n, 0, Math.round(127 * (1 - (w[1] - boxT(n) - 4) / (H(n) - 8))), 0); }
   else if (c === 'live.dial') recv(n, 0, Math.round(Math.max(0, Math.min(127, m.v0 + dy))), 0);
   else if (c === 'number') recv(n, 0, Math.round(m.v0 + dy / 2), 0);
   else if (c === 'flonum') recv(n, 0, Math.round((m.v0 + dy / 100) * 1000) / 1000, 0);
 }
 
+function setXY(n, e) {
+  const w = toWorld(e), [bw, bh] = UI_SIZE.pictslider, f = (t) => Math.max(0, Math.min(127, Math.round(127 * t)));
+  const x = f((w[0] - boxL(n) - 4) / (bw - 8)), y = f(1 - (w[1] - boxT(n) - 4) / (bh - 8));
+  recv(n, 1, y, 0); recv(n, 0, x, 0);
+}
 function setStep(n, e) {
   const m = mm(n), st = m.s || (m.s = STEPS.slice()), [wx, wy] = toWorld(e);
   const k = Math.max(0, Math.min(st.length - 1, Math.floor((wx - boxL(n)) / (W(n) / st.length))));
@@ -1514,7 +1630,7 @@ function deleteSelected() {
 // ---------- interface frame (Max presentation mode) ----------
 // Each box keeps its patch position (x, y) and, once shown in the interface, a frame position n.p.
 let faceView = false;
-const CONTROLS = new Set(['toggle', 'button', 'slider', 'number', 'flonum', 'live.dial', 'v8ui', 'jsui', 'multislider', 'scope~', 'ezdac~']);
+const CONTROLS = new Set(['toggle', 'button', 'slider', 'pictslider', 'number', 'flonum', 'live.dial', 'v8ui', 'jsui', 'multislider', 'scope~', 'ezdac~']);
 const isControl = (n) => CONTROLS.has(cls(n)) && !n.device;
 const canShow = (n) => isControl(n) || ['comment', 'message'].includes(cls(n));
 const inFace = (n) => !!n.p && !n.hideUI;
@@ -1587,7 +1703,8 @@ function openNode(n) {
     <div class="lane"><b>Message</b><code>in ${esc(e.msg.in)} → out ${esc(e.msg.out)}</code></div>
     <div class="lane"><b>Ports</b><ul style="margin:4px 0;padding-left:18px;font-size:14px">${ports(e.inputs, 'in')}${ports(e.outputs, 'out')}</ul></div>
     <div class="lane"><b>In Audulus</b><span class="au">${esc(AU[n.ref] || 'No direct Audulus node: sketch it with Expression nodes.')}</span></div>
-    <div class="row"><button id="fDup">Duplicate</button><button id="fOff">${n.on === false ? 'Turn on' : 'Turn off'}</button><button id="fDel">Delete</button></div>`, (b) => {
+    <div class="row"><button id="fTrace">Trace in console</button><button id="fDup">Duplicate</button><button id="fOff">${n.on === false ? 'Turn on' : 'Turn off'}</button><button id="fDel">Delete</button></div>`, (b) => {
+    b.querySelector('#fTrace').onclick = () => { closeSheet(); C.src = 'max:' + n.id; C.mode = 'trace'; saveC(); showTab('console'); };
     b.querySelector('#fName').onchange = (ev) => { n.name = ev.target.value.trim() || n.name; commit('Renamed.'); };
     b.querySelector('#fText').onchange = (ev) => { const lost = retext(n, ev.target.value.trim()); mem.delete(n.id); commit(lost ? `Changed. ${lost} wire${lost > 1 ? 's' : ''} no longer fit and were removed.` : 'Changed.'); openNode(n); };
     b.querySelector('#fDup').onclick = () => { const m = add(n.ref, n.x + 30, n.y + 40, n.name, n.syntax); sel = { type: 'node', id: m.id }; closeSheet(); commit('Duplicated.'); };
@@ -1610,7 +1727,7 @@ function openEdge(k) {
   });
 }
 let addCat = 'All';
-const COMMON = ['number', 'flonum', 'toggle', 'button', 'slider', 'live.dial', 'message', 'metro', 'scale', 'line~', '*~', 'print'];
+const COMMON = ['number', 'flonum', 'toggle', 'button', 'slider', 'pictslider', 'live.dial', 'message', 'metro', 'scale', 'line~', '*~', 'print'];
 const center = () => { const st = $('stage'); return [(st.clientWidth / 2 - view.x) / view.z - 30, (st.clientHeight / 3 - view.y) / view.z]; };
 function openAdd(q = '') {
   const cats = ['All', ...new Set(entries.map((e) => e.cat))];
@@ -2002,11 +2119,11 @@ function initMath() {
   initXfade();
 }
 function showTab(t) {
-  const m = t === 'math';
-  $('math').hidden = !m; for (const id of ['stage', 'status']) $(id).hidden = m; document.querySelector('.bar').hidden = m;
-  $('title').hidden = m; $('checkBtn').hidden = m;
+  const m = t === 'math', c = t === 'console', pt = !m && !c;
+  $('math').hidden = !m; $('console').hidden = !c; for (const id of ['stage', 'status']) $(id).hidden = !pt; document.querySelector('.bar').hidden = !pt;
+  $('title').hidden = !pt; $('checkBtn').hidden = !pt;
   document.querySelectorAll('.tabs button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.tab === t));
-  if (m) { mathAll(); } else { render(); }
+  if (m) mathAll(); else if (c) consoleAll(); else render();
 }
 document.querySelector('.tabs').onclick = (e) => { const b = e.target.closest('[data-tab]'); if (b) showTab(b.dataset.tab); };
 
@@ -2088,6 +2205,554 @@ function initXfade() {
   };
 }
 initMath();
+
+// ---------- Console: snippets of this patch as colour-coded script, or as faded text to type out ----------
+// Modelled on the Dev Index console: its own colour key, small phrases you can save, and a typing guide for
+// spacing, symbols and grammar on the line you are on. Nothing here runs: it is for reading and writing practice.
+const CKEY = 'field-companion-console-v1';
+let C = { src: 'boxes', mode: 'trace', phrases: null, drafts: {} };
+try { Object.assign(C, JSON.parse(localStorage.getItem(CKEY)) || {}); } catch {}
+if (!Array.isArray(C.phrases)) C.phrases = ['[pack 0. 50]', '[line~ 0.]', '[scale 0 127 0. 1.]', '[t b f]', '[expr pow($f1, 2.)]', 'outlet(0, v);', 'function bang() {\n  outlet(0, stored);\n}'];
+if (!C.drafts || typeof C.drafts !== 'object') C.drafts = {};
+const saveC = () => { try { localStorage.setItem(CKEY, JSON.stringify(C)); } catch {} };
+const hashS = (s) => { let h = 0; for (let k = 0; k < s.length; k++) h = (h * 31 + s.charCodeAt(k)) | 0; return (h >>> 0).toString(36); };
+const boxText = (n) => `[${n.syntax || entryOf(n).maxclass}]`;
+const kindOf = (t) => (/^\s*\[/.test(t) || (refFromText(t) && !/[;(){}=]/.test(t)) ? 'max' : 'js');
+const cMsg = (s) => { $('cMsg').textContent = s; };
+let cList = [], cCur = null, delArm = -1;
+const cKind = () => (cCur.id === 'new' ? kindOf($('cEd').value) : cCur.kind);
+const dKey = () => C.mode + ':' + hashS(cCur.id === 'new' ? 'new' : cCur.text);
+
+// Snippets come from the patch you are building: every box, the wires, the whole patch as v8, or one box at a time.
+function cSources() {
+  const L = [], N = state.nodes.filter((n) => n.on !== false && n.ref !== 'idea' && cls(n) !== 'comment');
+  if (N.length) {
+    L.push({ id: 'boxes', group: 'This patch', label: 'Every box', kind: 'max', text: N.map(boxText).join('\n') });
+    const wires = state.edges.filter((e) => e.on !== false).map((e) => {
+      const A = node(e.a), B = node(e.b);
+      if (!A || !B || !N.includes(A) || !N.includes(B)) return null;
+      return `${boxText(A)}${e.o ? ' out ' + (e.o + 1) : ''} -> ${boxText(B)}${e.i ? ' in ' + (e.i + 1) : ''}`;
+    }).filter(Boolean);
+    if (wires.length) L.push({ id: 'wires', group: 'This patch', label: 'Wires, box to box', kind: 'max', text: wires.join('\n') });
+    L.push({ id: 'v8', group: 'This patch', label: 'Whole patch as a v8 script', kind: 'js', text: toV8Builder(state) });
+    for (const n of N) L.push({ id: 'max:' + n.id, group: 'One box: Max text', label: `${n.name} · ${boxText(n)}`, kind: 'max', text: boxText(n) });
+    for (const n of N) L.push({ id: 'js:' + n.id, group: 'One box: v8 version', label: `${n.name} · ${n.syntax.split(/\s+/)[0] || n.ref}`, kind: 'js', text: entryOf(n).js });
+  }
+  C.phrases.forEach((p, k) => L.push({ id: 'ph:' + k, group: 'My phrases', label: p.split('\n')[0].slice(0, 40) + (p.includes('\n') ? ' …' : ''), kind: kindOf(p), text: p }));
+  L.push({ id: 'new', group: 'My phrases', label: 'Blank: write a new phrase', kind: 'js', text: '' });
+  return L;
+}
+
+// Colour coding. kw: object name or keyword, nu: number, st: text in quotes, ar: placeholder ($f1), sym: symbol, cm: comment.
+const TOK = /\/\/[^\n]*|"(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?|\$[fis]?\d+|\[[^\s\[\]]+|\b(?:const|let|var|function|return|if|else|for|new|this|true|false|null|inlets|outlets|outlet|post|messagename|arguments)\b|-?\b\d+\.?\d*|\.\d+|[\[\]{}()<>=+*\/|:;,~.$-]/g;
+function cTokens(src) {
+  const r = [];
+  for (const m of src.matchAll(TOK)) {
+    const t = m[0], s = m.index;
+    if (t[0] === '[' && t.length > 1) { r.push([s, s + 1, 'sym'], [s + 1, s + t.length, /^-?\.?\d/.test(t.slice(1)) ? 'nu' : 'kw']); continue; }
+    r.push([s, s + t.length, t.startsWith('//') ? 'cm' : /^["']/.test(t) ? 'st' : /^\$./.test(t) ? 'ar' : /^-?\.?\d/.test(t) ? 'nu' : /^\w/.test(t) ? 'kw' : 'sym']);
+  }
+  return r;
+}
+function classMap(src) { const c = new Array(src.length).fill(''); for (const [s, e, k] of cTokens(src)) for (let j = s; j < e; j++) c[j] = 'k-' + k; return c; }
+function paintCells(cells) {
+  let h = '', cur = null, buf = '';
+  const flush = () => { if (buf) h += cur ? `<span class="${cur}">${esc(buf)}</span>` : esc(buf); buf = ''; };
+  for (const [ch, c] of cells) { if (c !== cur) { flush(); cur = c; } buf += ch; }
+  flush(); return h;
+}
+// Trace layer: what you typed, coloured when it matches and red when it does not, then the rest of the example faded.
+// It sits exactly under the transparent text box, one character for one, so spaces show as faded dots only in the faded part.
+function traceHTML(typed, target) {
+  const cl = classMap(target), T = typed.split('\n'), G = target.split('\n'), cur = T.length - 1, off = [], cells = [];
+  G.reduce((o, g) => (off.push(o), o + g.length + 1), 0);
+  const ghost = (i, from) => { for (let k = from; k < G[i].length; k++) cells.push([G[i][k] === ' ' ? '·' : G[i][k], 'gh ' + cl[off[i] + k]]); };
+  T.forEach((tl, i) => {
+    const gl = G[i] ?? '';
+    for (let k = 0; k < tl.length; k++) cells.push([tl[k], k < gl.length && tl[k] === gl[k] ? cl[off[i] + k] : 'bad']);
+    if (i === cur && i < G.length) ghost(i, tl.length);
+    if (i < cur) cells.push(['\n', '']);
+  });
+  for (let i = T.length; i < G.length; i++) { cells.push(['\n', '']); ghost(i, 0); }
+  return paintCells(cells) + '\n ';
+}
+
+// ---------- typing guide: spacing, symbols and grammar ----------
+const nameCh = (c) => (c === ' ' ? 'a space' : c === '\n' || c === undefined ? 'a new line' : `“${c}”`);
+function expectWhy(want, prev, kind, gl, k) {
+  if (want === ' ') return /^\s*$/.test(gl.slice(0, k)) ? 'Indent: two spaces for each level inside braces (⇥ types them).' : kind === 'max' ? 'Max separates an object name and each argument with one space.' : 'A space between words, and after a comma, keeps it readable.';
+  if (want === '.') return /\d/.test(prev) ? 'A dot after a number makes it a float in Max: 0. is a decimal, 0 a whole number.' : 'A dot reaches inside something: console.log, box.rect, Math.pow.';
+  if (want === '~') return 'The tilde is part of the name: ~ objects work on audio (line~ is audio, line is numbers).';
+  if (want === ';') return 'A semicolon ends a JavaScript statement.';
+  if (want === '[' || want === ']') return kind === 'max' ? 'Brackets draw a box in these notes; in Max you type only what is inside.' : 'Square brackets make a list (an array) or pick one item from it.';
+  if (want === '(' || want === ')') return 'Round brackets hold what a function is given, or group maths.';
+  if (want === '{' || want === '}') return 'Braces wrap a block: the body of a function or an if.';
+  if (want === '$') return '$f1 is whatever arrives at the first inlet, as a float ($i1 as a whole number, $1 in a message box).';
+  if (want === ',') return kind === 'max' && !/\(/.test(gl) ? 'In a Max message a comma splits it into two messages, sent one after the other.' : 'A comma separates the things a function is given. A space follows it.';
+  if (want === '"' || want === "'") return 'Quotes mark text, so it is read as words and not as a name.';
+  if (want === '=') return gl[k + 1] === '=' || prev === '=' ? '== and === compare two values.' : 'One = stores a value in a name.';
+  if (want === '-' && gl[k + 1] === '>') return '-> is how these notes draw a wire from one box to the next.';
+  if ('*+/'.includes(want)) return kind === 'max' ? `${want} is maths on numbers here (${want}~ is the audio version).` : `${want} is maths.`;
+  if (/[A-Z]/.test(want)) return 'Capital letter: names are case-sensitive.';
+  return '';
+}
+const TILDE = 'cycle|saw|rect|tri|phasor|noise|lores|plugin|plugout|ezdac|dac|adsr|snapshot|sig|selector|scope';
+function fieldRule(kind, line) {
+  let m; const mk = (from, to, why) => ({ from, to, why });
+  if (kind === 'max') {
+    const open = (line.match(/\[/g) || []).length - (line.match(/\]/g) || []).length;
+    if ((m = line.match(/\b(pack|pak|unpack|scale|zmap|clip|metro|random|counter|makenote|sel|select|route|prepend|print|expr|int|float|gate)(?=[\d.$\/-])/))) return mk(m[0], m[0] + ' ', 'Separate the object name from its first argument with a space.');
+    if ((m = line.match(/([*+]~?|line~|cycle~|lores~|sig~|snapshot~)(?=\d)/))) return mk(m[0], m[0] + ' ', 'Separate the object name and its number with a space.');
+    if ((m = line.match(new RegExp(`(^|\\[)(${TILDE})(?=[\\s\\]]|$)`)))) return mk(m[0], m[0] + '~', `${m[2]}~ is the audio object: the tilde is part of its name.`);
+    if ((m = line.match(/\bpack\s+0(?=[\s\]])/))) return mk(m[0], m[0] + '.', 'pack 0 holds a whole number; 0. holds a float. Both are valid: add the dot if the value has decimals.');
+    if ((m = line.match(/\[\s+/))) return mk(m[0], '[', 'No space after the opening bracket: the object name comes first.');
+    if ((m = line.match(/(\S)  +/))) return mk(m[0], m[1] + ' ', 'One space between words is enough in a Max box.');
+    if (open > 0 && /\S$/.test(line)) return mk(line, line.trimEnd() + ']', 'Close the box with ].');
+  } else {
+    const open = (line.match(/\(/g) || []).length - (line.match(/\)/g) || []).length;
+    if ((m = line.match(/\bconsolelog\b/))) return mk(m[0], 'console.log', 'A dot separates the console object from its log method.');
+    if ((m = line.match(/\bconsole\s+log\b/))) return mk(m[0], 'console.log', 'Use a dot, not a space, to reach a method.');
+    if ((m = line.match(/\b(const|let|var)(?=[A-Za-z_$][\w$]*\s*=)/))) return mk(m[0], m[0] + ' ', 'Separate the declaration word from the name.');
+    if ((m = line.match(/\b(outlet|post)\s+\(/))) return mk(m[0], m[1] + '(', 'Usually written with no space between a function name and its bracket.');
+    if (/^\s*function\s+\w+\s*\([^)]*\)\s*$/.test(line)) return mk(line, line.trimEnd() + ' {', 'A function needs an opening brace for its body; close it with } on its own line.');
+    if (open > 0 && /^\s*(outlet|post)\s*\(/.test(line) && !/[,(]\s*$/.test(line)) return mk(line, line.trimEnd() + ')'.repeat(open) + ';', 'Close each bracket you opened, then end with a semicolon.');
+    if (open <= 0 && line.trim() && !line.includes('//') && /^\s*(outlet|post|const|let|var|return|[\w.]+\s*=(?!=))/.test(line) && !/[;{},(\[]\s*$/.test(line)) return mk(line, line.trimEnd() + ';', 'End the statement with a semicolon.');
+  }
+  return null;
+}
+const JSN = [[/\boutlet\s*\(/, 'outlet(n, value) sends out of outlet n, counting from 0 on the left.'], [/\bpost\s*\(/, 'post() writes to the Max console; add "\\n" to end the line.'],
+  [/\bnewdefault\b/, 'p.newdefault(x, y, "name", args) makes a box at x, y.'], [/\bconnect\b/, 'p.connect(from, outlet, to, inlet) draws a wire; ports count from 0.'],
+  [/\bfunction\s+\w+/, 'function name() { } runs when a message of that name arrives: bang, msg_float, list.'], [/\b(inlets|outlets)\s*=/, 'Sets how many inlets or outlets the v8 box shows.'],
+  [/\bMath\./, 'Math holds the maths: Math.round, Math.pow, Math.random.'], [/\b(const|let)\b/, 'const names a value that will not be reassigned; let names one that will.']];
+function objNote(line, kind) {
+  if (kind !== 'max') return (JSN.find(([re]) => re.test(line)) || [])[1] || '';
+  const names = [...line.matchAll(/\[([^\s\]]+)/g)].map((m) => m[1]);
+  if (!names.length && line.trim()) names.push(line.trim().split(/\s+/)[0]);
+  return [...new Set(names)].slice(0, 2).map((w) => {
+    if (/^[\d.$-]/.test(w)) return 'A box starting with a number or $ is a message box: it sends what it holds.';
+    const id = lib[w] ? w : refFromText(w), e = id && lib[id];
+    return e ? `${w}: ${e.name}. ${e.args}` : `${w}: not an object in the Field library (fine if this is a message box).`;
+  }).join(' · ');
+}
+function caretLine(ed) {
+  const v = ed.value, pos = ed.selectionStart ?? v.length, s = v.lastIndexOf('\n', Math.max(-1, pos - 1)) + 1, e0 = v.indexOf('\n', pos), e = e0 < 0 ? v.length : e0;
+  return { s, e, pos, line: v.slice(s, e), idx: (v.slice(0, s).match(/\n/g) || []).length };
+}
+function cAssist() {
+  const ed = $('cEd'), kind = cKind(), lang = kind === 'max' ? 'Max' : 'v8 JavaScript', { s, e, pos, line, idx } = caretLine(ed);
+  let html;
+  if (C.mode === 'trace') {
+    const t = cCur.text, v = ed.value, G = t.split('\n'), gl = G[idx] ?? '';
+    let k = 0, ok = 0, bad = 0; while (k < line.length && k < gl.length && line[k] === gl[k]) k++;
+    v.split('\n').forEach((tl, i) => { const g = G[i] ?? ''; for (let j = 0; j < tl.length; j++) if (j < g.length && tl[j] === g[j]) ok++; else bad++; });
+    const total = t.replace(/\n/g, '').length, done = v.replace(/\s+$/, '') === t.replace(/\s+$/, '');
+    let why;
+    if (done) why = '✓ All of it, every character right. Press Again to go once more, or switch to Script and write it from memory.';
+    else if (idx >= G.length) why = 'The example ends on the line above: delete this extra line.';
+    else if (k < line.length) {
+      const got = line[k], want = gl[k];
+      why = want === undefined ? 'This line is longer than the example: delete the extra.' : /[“”‘’]/.test(got) ? 'Your keyboard made a curly quote. Use the straight " key in the row under the box.'
+        : `You typed ${nameCh(got)}; the example has ${nameCh(want)}. ` + expectWhy(want, gl[k - 1] || '', kind, gl, k);
+    } else if (k < gl.length) why = `Next is ${nameCh(gl[k])}. ` + expectWhy(gl[k], gl[k - 1] || '', kind, gl, k);
+    else why = idx < G.length - 1 ? 'Line done. Press return for the next one.' : 'Last line done. Fix any red characters above.';
+    const note = objNote(gl, kind);
+    html = `<div class="ht">Typing guide · ${esc(lang)}</div><p class="cprog">Line ${Math.min(idx + 1, G.length)} of ${G.length} · ${ok} of ${total} right${bad ? ` · ${bad} to fix` : ''}</p><p>${esc(why)}</p>${note ? `<p class="muted">${esc(note)}</p>` : ''}`
+      + `<pre class="ghost">${esc(gl || ' ')}</pre><div class="row">${done ? '<button id="cAgain">Again</button>' : idx < G.length ? '<button id="cFill">Fill this line</button>' : ''}</div><p class="muted cfoot">Optional hints, not a full syntax checker.</p>`;
+    $('cAssist').innerHTML = html;
+    const fill = $('cFill'), again = $('cAgain');
+    if (fill) fill.onclick = () => { ed.setRangeText(gl, s, e, 'end'); cInput(); };
+    if (again) again.onclick = () => { ed.value = ''; cInput(); };
+    return;
+  }
+  const base = kind === 'max' ? ['Spaces separate an object name and its arguments. 0. is a float, 0 a whole number. Names ending in ~ are audio. Brackets draw the box.', '[pack 0. 50]']
+    : ['A dot reaches a property or method, round brackets call a function, a semicolon ends a statement. Indent two spaces inside braces.', 'outlet(0, v);'];
+  const fix = fieldRule(kind, line), tmpl = line.trim() && cCur.text.split('\n').find((l) => l.trim().startsWith(line.trim()) && l.trim() !== line.trim());
+  const sugg = fix ? line.replace(fix.from, fix.to) : tmpl || null, note = objNote(line, kind);
+  html = `<div class="ht">Typing guide · ${esc(lang)}</div><p>${esc(fix ? fix.why : base[0])}</p>${note ? `<p class="muted">${esc(note)}</p>` : ''}`
+    + `<pre class="ghost">${esc(sugg ?? base[1])}</pre><div class="row"><button id="cApply">${sugg !== null ? 'Apply suggestion ↵' : 'Insert example'}</button></div><p class="muted cfoot">Optional hints, not a full syntax checker.</p>`;
+  $('cAssist').innerHTML = html;
+  $('cApply').onclick = () => { if (sugg !== null) ed.setRangeText(sugg, s, e, 'end'); else ed.setRangeText(base[1], pos, pos, 'end'); cInput(); };
+}
+
+// ---------- console view ----------
+function cPaint() {
+  const ed = $('cEd'), v = ed.value, trace = C.mode === 'trace';
+  if (trace) $('cLayer').innerHTML = traceHTML(v, cCur.text);
+  else { const cm = classMap(v); $('cLayer').innerHTML = paintCells(v.split('').map((ch, k) => [ch, cm[k]])) + '\n '; }
+  $('cSave').hidden = trace; $('cAdd').hidden = trace || cKind() !== 'max' || cCur.id === 'wires';
+  ed.closest('.ced').classList.toggle('done', trace && !!v && v.replace(/\s+$/, '') === cCur.text.replace(/\s+$/, ''));
+  cAssist();
+}
+function cInput() {
+  const ed = $('cEd'), k = dKey(), v = ed.value;
+  delete C.drafts[k];
+  if (C.mode === 'trace' ? v : v !== cCur.text) C.drafts[k] = v;
+  const ks = Object.keys(C.drafts); while (ks.length > 30) delete C.drafts[ks.shift()];
+  saveC(); cPaint();
+}
+function renderPhrases() {
+  $('cPhrases').innerHTML = C.phrases.map((p, k) => `<span><button data-ph="${k}" aria-pressed="${C.src === 'ph:' + k}">${esc(p.split('\n')[0].slice(0, 26))}${p.includes('\n') ? ' …' : ''}</button><button class="x" data-del="${k}" aria-label="Delete this phrase">${delArm === k ? 'Delete?' : '×'}</button></span>`).join('')
+    + `<span><button data-ph="new" aria-pressed="${C.src === 'new'}">+ New phrase</button></span>`;
+}
+function consoleAll() {
+  const pr = C.mode === 'practice';
+  $('cMain').hidden = pr; $('practice').hidden = !pr;
+  $('cMode').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.m === C.mode)));
+  if (pr) return practiceAll();
+  cList = cSources();
+  cCur = cList.find((x) => x.id === C.src) || cList[0]; C.src = cCur.id;
+  if (cCur.id === 'new') C.mode = 'script';
+  const groups = [...new Set(cList.map((x) => x.group))];
+  $('cSrc').innerHTML = groups.map((g) => `<optgroup label="${esc(g)}">${cList.filter((x) => x.group === g).map((x) => `<option value="${esc(x.id)}"${x.id === C.src ? ' selected' : ''}>${esc(x.label)}</option>`).join('')}</optgroup>`).join('');
+  $('cMode').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.m === C.mode)));
+  const ed = $('cEd'); ed.value = C.drafts[dKey()] ?? (C.mode === 'script' ? cCur.text : '');
+  ed.placeholder = cCur.id === 'new' ? 'Write a phrase: [pack 0. 50] or outlet(0, v);' : '';
+  $('cNote').textContent = C.mode === 'trace' ? 'Type over the faded text. Right characters take their colour, wrong ones turn red, and faded dots are spaces.' : 'Edit freely: the colours follow as you type, and the guide checks the line you are on.';
+  delArm = -1; cMsg(''); renderPhrases(); cPaint();
+}
+function initConsole() {
+  const ed = $('cEd'), coarse = matchMedia('(pointer: coarse)');
+  $('cSrc').onchange = (e) => { C.src = e.target.value; saveC(); consoleAll(); };
+  $('cMode').onclick = (e) => { const b = e.target.closest('[data-m]'); if (!b) return; if (b.dataset.m === 'trace' && C.src === 'new') return cMsg('Save it as a phrase first, then trace it.'); C.mode = b.dataset.m; saveC(); consoleAll(); };
+  $('cReset').onclick = () => { delete C.drafts[dKey()]; saveC(); consoleAll(); cMsg(C.mode === 'trace' ? 'Cleared.' : 'Back to the original.'); };
+  $('cCopy').onclick = async () => { const t = C.mode === 'trace' ? cCur.text : ed.value; try { await navigator.clipboard.writeText(t); cMsg('Copied.'); } catch { ed.select(); cMsg('Copy was blocked: the text is selected instead.'); } };
+  $('cSave').onclick = () => {
+    const t = ed.value.replace(/\s+$/, ''); if (!t.trim()) return cMsg('Write something first.'); if (C.phrases.includes(t)) return cMsg('Already in My phrases.');
+    if (C.src === 'new') delete C.drafts[dKey()];
+    C.phrases.push(t); C.src = 'ph:' + (C.phrases.length - 1); saveC(); consoleAll(); cMsg('Saved to My phrases. Switch to Trace to practise it.');
+  };
+  $('cAdd').onclick = () => {
+    const lines = ed.value.split('\n').map((l) => (l.match(/\[([^\]]+)\]/) || [, l.trim()])[1].trim()).filter((l) => l && !l.startsWith('//')).slice(0, 30);
+    if (!lines.length) return cMsg('Nothing to add.');
+    const x0 = state.nodes.length ? Math.max(...state.nodes.map((n) => n.x + W(n))) + 60 : 20, y0 = state.nodes.length ? Math.max(5, Math.min(...state.nodes.map((n) => n.y))) : 10;
+    lines.forEach((t, k) => {
+      const w = t.split(/\s+/)[0], id = lib[w] ? w : refFromText(t), y = y0 + k * 60;
+      if (id) add(id, x0, y, undefined, lib[id].maxclass === 'newobj' ? t : lib[id].syntax);
+      else if (/^[\d.$-]/.test(w)) add('message', x0, y, 'Message', t);
+      else add('idea', x0, y, t, t);
+    });
+    commit(`Added ${lines.length} box${lines.length > 1 ? 'es' : ''} from the console. Undo takes them away.`); showTab('patch');
+    Object.assign(view, { x: 16 - x0 * view.z, y: 16 - y0 * view.z }); applyView();
+  };
+  $('cPhrases').onclick = (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.del !== undefined) {
+      const k = +b.dataset.del; if (delArm !== k) { delArm = k; return renderPhrases(); }
+      C.phrases.splice(k, 1); const j = C.src.startsWith('ph:') ? +C.src.slice(3) : -1;
+      if (j === k) C.src = 'new'; else if (j > k) C.src = 'ph:' + (j - 1);
+      saveC(); consoleAll(); return cMsg('Phrase deleted.');
+    }
+    C.src = b.dataset.ph === 'new' ? 'new' : 'ph:' + b.dataset.ph; saveC(); consoleAll();
+  };
+  ed.addEventListener('input', cInput);
+  ed.addEventListener('keyup', cAssist); ed.addEventListener('click', cAssist);
+  document.addEventListener('selectionchange', () => { if (document.activeElement === ed) cAssist(); });
+  ed.addEventListener('keydown', (e) => { if (e.key === 'Tab' && !e.shiftKey && !e.metaKey && !e.ctrlKey) { e.preventDefault(); ed.setRangeText('  ', ed.selectionStart, ed.selectionEnd, 'end'); cInput(); } });
+  // Symbol row: only on touch screens while typing. Phone keyboards have no Tab, and ~ [ ] { } $ sit two pages deep.
+  ed.addEventListener('focus', () => { $('cKeys').hidden = !coarse.matches; });
+  ed.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== ed) $('cKeys').hidden = true; }, 150));
+  const keyAct = (e) => {
+    const b = e.target.closest('button'); if (!b) return; e.preventDefault();
+    const t = C.mode === 'practice' ? $('pEd') : ed;
+    t.setRangeText(b.dataset.k, t.selectionStart, t.selectionEnd, 'end'); t.dispatchEvent(new Event('input'));
+  };
+  // The Practice editor shares the symbol row.
+  $('pEd').addEventListener('focus', () => { $('cKeys').hidden = !coarse.matches; });
+  $('pEd').addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== $('pEd')) $('cKeys').hidden = true; }, 150));
+  $('cKeys').addEventListener('touchstart', keyAct, { passive: false });
+  $('cKeys').addEventListener('mousedown', keyAct);
+}
+initConsole();
+
+// ---------- Console, Practice mode: a pad for Max, DSP (gen~ codebox), C++ and HTML ----------
+// It colours what you type, hints the usual next words (faded), points out small slips with a one-tap fix,
+// and gives a green tick when the text looks like it should work. Nothing is ever run or compiled.
+const PKEY = 'field-companion-practice';
+const LANGS = {
+  max: { name: 'Max', note: 'One box per line, as you would type it into an object box. // starts a comment.' },
+  dsp: { name: 'DSP', note: 'gen~ codebox (GenExpr): in1, out1, Param, History. Statements end with ;' },
+  cpp: { name: 'C++', note: 'Plain C++ of the kind a DSP loop uses. Statements end with ; and blocks with { }.' },
+  html: { name: 'HTML', note: 'Tags open and close: <div> … </div>. Attributes take quotes: class="x".' },
+};
+const PSTART = {
+  max: '// a pulse you can hear\nmetro 250\ncounter 0 7\nscale 0 7 200. 800.\ncycle~\n*~ 0.2\nezdac~',
+  dsp: '// a quiet sine with a gain control\nParam gain(0.5);\nHistory phase(0);\nout1 = cycle(440) * gain;',
+  cpp: '#include <cmath>\n\nvoid process(float* out, int n) {\n  for (int i = 0; i < n; ++i) {\n    out[i] = std::sin(phase);\n    phase += 2.0f * M_PI * freq / sr;\n  }\n}',
+  html: '<!DOCTYPE html>\n<html>\n<body>\n  <h1>Mixer</h1>\n  <input type="range" min="0" max="127">\n</body>\n</html>',
+};
+// Hints: [what you have typed so far, the usual full line, what it means]
+const DSP_FN = { cycle: 'sine oscillator, cycle(freq)', phasor: 'ramp 0 to 1, phasor(freq)', noise: 'white noise, noise()', mix: 'blend, mix(a, b, t): t 0 is a, 1 is b', clamp: 'keep inside, clamp(x, lo, hi)', clip: 'same as clamp', scale: 'map a range, scale(x, inlo, inhi, outlo, outhi)', wrap: 'wrap into a range', fold: 'fold back into a range', sin: 'sine of an angle', cos: 'cosine', tanh: 'soft saturation, tanh(x)', abs: 'make positive', floor: 'round down', ceil: 'round up', min: 'smaller of two', max: 'larger of two', pow: 'power, pow(x, y)', sqrt: 'square root', exp: 'e to the power', log: 'natural log', mtof: 'MIDI note to Hz', ftom: 'Hz to MIDI note', dbtoa: 'dB to gain', atodb: 'gain to dB', mstosamps: 'ms to samples', sampstoms: 'samples to ms', latch: 'hold a value while the gate is 0', sah: 'sample and hold', delta: 'change since last sample', change: 'sign of the change', accum: 'running total', counter: 'count up and wrap', slide: 'smooth up and down, slide(x, up, down)', selector: 'pick an input', gate: 'route to an output', elapsed: 'samples since start', samplerate: 'the sample rate', peek: 'read a buffer', poke: 'write a buffer', sample: 'read a buffer with interpolation', fract: 'the part after the point', sign: '-1, 0 or 1', smoothstep: 'S-shaped curve' };
+const HINTS = {
+  max: [],
+  dsp: [
+    ['out1', 'out1 = in1 * gain;', 'out1 is the first outlet; in1 the first inlet'],
+    ['out2', 'out2 = in2 * gain;', 'second outlet'],
+    ['Param', 'Param gain(0.5);', 'a value you can set from outside: [param gain 0.5( into gen~'],
+    ['History', 'History prev(0);', 'remembers last sample\'s value: the basis of feedback and filters'],
+    ['Delay', 'Delay echo(44100);', 'a delay line, length in samples'],
+    ['Data', 'Data table(512);', 'local memory you can peek and poke'],
+    ['Buffer', 'Buffer buf("mybuf");', 'reads a [buffer~ mybuf] in the patch'],
+    ['out1 = cycle', 'out1 = cycle(440);', 'a 440 Hz sine'],
+    ['out1 = noise', 'out1 = noise() * 0.1;', 'quiet white noise'],
+    ['out1 = mix', 'out1 = mix(in1, in2, gain);', 'blend two inputs'],
+    ['prev =', 'prev = mix(prev, in1, 0.01);', 'one-pole smoother: a gentle low-pass'],
+    ['out1 = tanh', 'out1 = tanh(in1 * 2);', 'soft clip: louder in, rounder out'],
+    ['if', 'if (in1 > 0) {', 'GenExpr has if blocks too'],
+  ],
+  cpp: [
+    ['#include', '#include <cmath>', 'brings in sin, cos, pow and friends'],
+    ['#include <v', '#include <vector>', 'growable arrays'],
+    ['for', 'for (int i = 0; i < n; ++i) {', 'loop over n samples'],
+    ['float', 'float gain = 0.5f;', 'the f keeps it a float (0.5 alone is a double)'],
+    ['double', 'double phase = 0.0;', 'more precise: good for phase'],
+    ['int', 'int n = 512;', 'a whole number'],
+    ['if', 'if (x > 1.0f) {', 'run the block only when true'],
+    ['} else', '} else {', 'otherwise'],
+    ['while', 'while (phase >= 1.0) {', 'repeat while true'],
+    ['return', 'return 0;', 'hand a value back'],
+    ['void', 'void process(float* out, int n) {', 'a function that fills a buffer'],
+    ['int main', 'int main() {', 'where a program starts'],
+    ['class', 'class Osc {', 'bundle state and functions'],
+    ['public', 'public:', 'members below are usable from outside'],
+    ['std::vector', 'std::vector<float> buf(512);', '512 floats, all 0'],
+    ['std::sin', 'std::sin(phase)', 'sine, phase in radians'],
+    ['out[i]', 'out[i] = std::sin(phase) * gain;', 'write one sample'],
+    ['phase +', 'phase += 2.0 * M_PI * freq / sr;', 'step the phase one sample'],
+    ['//', '// what this does', 'a comment: ignored by the compiler'],
+  ],
+  html: [
+    ['<!', '<!DOCTYPE html>', 'first line: says "modern HTML"'],
+    ['<html', '<html lang="en-AU">', 'the whole page'],
+    ['<head', '<head>', 'settings and title, not shown'],
+    ['<meta', '<meta name="viewport" content="width=device-width, initial-scale=1">', 'makes phones show it at the right size'],
+    ['<title', '<title>Page</title>', 'the tab title'],
+    ['<link', '<link rel="stylesheet" href="style.css">', 'loads a stylesheet'],
+    ['<body', '<body>', 'everything you see'],
+    ['<h1', '<h1>Heading</h1>', 'the main heading'],
+    ['<p', '<p>Text</p>', 'a paragraph'],
+    ['<div', '<div class="panel">', 'a box to group things'],
+    ['<a', '<a href="#">link</a>', 'a link'],
+    ['<img', '<img src="knob.png" alt="Knob">', 'a picture; alt describes it'],
+    ['<button', '<button type="button">Play</button>', 'a button'],
+    ['<input', '<input type="range" min="0" max="127">', 'a slider, like a Max slider'],
+    ['<label', '<label>Gain <input type="range"></label>', 'names a control'],
+    ['<canvas', '<canvas id="scope" width="300" height="100"></canvas>', 'draw with script'],
+    ['<script', '<script src="app.js"><\/script>', 'loads a script'],
+  ],
+};
+// Max hints come from the Lab's own library: typing an object name offers its usual arguments.
+for (const e of entries) {
+  if (e.maxclass !== 'newobj' && !['toggle', 'button', 'slider', 'pictslider', 'number', 'flonum', 'live.dial', 'multislider'].includes(e.maxclass)) continue;
+  const name = e.syntax.split(/\s+/)[0];
+  HINTS.max.push([name, e.syntax, e.meaning]);
+}
+const MAX_OK = new Set([...entries.map((e) => e.id), ...entries.map((e) => e.syntax.split(/\s+/)[0]), 't', 'b', 'i', 'f', 'trigger', 'bang', 'int', 'float', 'pack', 'unpack', 'gate', 'loadbang', 'print']);
+const DSP_DECL = new Set(['Param', 'History', 'Delay', 'Data', 'Buffer']);
+const DSP_KEYS = new Set(['if', 'else', 'for', 'while', 'return', 'break', 'continue', ...DSP_DECL]);
+const CPP_KEYS = new Set(['int', 'float', 'double', 'bool', 'char', 'void', 'auto', 'const', 'static', 'unsigned', 'long', 'if', 'else', 'for', 'while', 'do', 'return', 'break', 'continue', 'class', 'struct', 'public', 'private', 'protected', 'namespace', 'using', 'true', 'false', 'nullptr', 'new', 'delete', 'switch', 'case', 'default', 'template', 'typename', 'include', 'define']);
+const VOID_TAGS = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr', '!doctype']);
+
+let PS = { lang: 'max', text: { ...PSTART } };
+try { const s = JSON.parse(localStorage.getItem(PKEY)); if (s && LANGS[s.lang]) PS = { lang: s.lang, text: { ...PSTART, ...s.text } }; } catch {}
+const saveP = () => { try { localStorage.setItem(PKEY, JSON.stringify(PS)); } catch {} };
+
+// ---- colouring ----
+const ptok = (cls, s) => (cls ? `<span class="k-${cls}">${esc(s)}</span>` : esc(s));
+function colourLine(lang, line) {
+  if (lang === 'html') {
+    return esc(line).replace(/(&lt;!--.*?--&gt;)|(&lt;\/?)([\w!-]+)((?:[^&]|&(?!gt;))*?)(\/?&gt;)/g, (m, com, open, tag, attrs, close) => {
+      if (com) return `<span class="k-com">${com}</span>`;
+      const a = attrs.replace(/([\w-]+)(=)(&quot;[^&]*?&quot;|"[^"]*"|[^\s"&]+)?/g, (x, n, eq, v) => `<span class="k-attr">${n}</span>${eq}${v ? `<span class="k-str">${v}</span>` : ''}`);
+      return `<span class="k-pun">${open}</span><span class="k-tag">${tag}</span>${a}<span class="k-pun">${close}</span>`;
+    });
+  }
+  const ci = line.indexOf('//'); const code = ci >= 0 ? line.slice(0, ci) : line, com = ci >= 0 ? line.slice(ci) : '';
+  let out = '';
+  if (lang === 'max') {
+    const m = /^(\s*)(\S+)(.*)$/.exec(code);
+    if (m) {
+      const known = MAX_OK.has(m[2]);
+      out = esc(m[1]) + ptok(known ? (/~$/.test(m[2]) ? 'sig' : 'fn') : 'unk', m[2]) + m[3].split(/(\s+)/).map((w) => (/^-?\d*\.?\d+\.?$/.test(w) ? ptok('num', w) : /^[@]/.test(w) ? ptok('attr', w) : esc(w))).join('');
+    } else out = esc(code);
+  } else {
+    const re = /("(?:[^"\\]|\\.)*"?)|(#\s*\w+)|(\b\d*\.?\d+(?:e-?\d+)?f?\b)|([A-Za-z_][\w:]*)|(\s+)|(.)/g; let r;
+    while ((r = re.exec(code))) {
+      if (r[1]) out += ptok('str', r[1]);
+      else if (r[2]) out += ptok('key', r[2]);
+      else if (r[3]) out += ptok('num', r[3]);
+      else if (r[4]) {
+        const w = r[4], next = code.slice(re.lastIndex).trimStart()[0];
+        const key = lang === 'dsp' ? DSP_KEYS.has(w) : CPP_KEYS.has(w);
+        const fn = next === '(' && (lang === 'cpp' || DSP_FN[w]);
+        const io = lang === 'dsp' && /^(in|out)\d+$/.test(w);
+        out += ptok(key ? 'key' : io ? 'sig' : fn ? 'fn' : lang === 'dsp' && next === '(' ? 'unk' : '', w);
+      } else out += esc(r[5] || r[6]);
+    }
+  }
+  return out + (com ? ptok('com', com) : '');
+}
+
+// ---- checks: each issue is { line, level: bad | maybe | note, msg, fix?: (lines) => void } ----
+function checkCode(lang, text) {
+  const L = text.split('\n'), out = [], add = (line, level, msg, fix) => out.push({ line, level, msg, fix });
+  const near = (w, pool) => { let best = null, bd = 9; for (const p of pool) { const d = lev(w, p); if (d < bd && (d <= 1 || (d === 2 && p[0] === w[0] && w.length > 3))) { bd = d; best = p; } } return best; };
+  if (lang === 'max') {
+    L.forEach((raw, k) => {
+      const line = raw.replace(/\/\/.*$/, '').trim(); if (!line) return;
+      if (/\s{2,}/.test(line)) add(k, 'note', 'Extra spaces between words. Max keeps one.', (l) => { l[k] = l[k].replace(/(\S)\s{2,}/g, '$1 '); });
+      const w = line.split(/\s+/), name = w[0];
+      const glued = /^([a-z][\w.]*?~?)(-?\d[\d.]*)$/.exec(name);
+      if (glued && MAX_OK.has(glued[1])) return add(k, 'bad', `"${name}" needs a space: the object is ${glued[1]}, the argument ${glued[2]}.`, (l) => { l[k] = l[k].replace(name, `${glued[1]} ${glued[2]}`); });
+      if (!MAX_OK.has(name)) {
+        const tilde = MAX_OK.has(name + '~') ? name + '~' : null, guess = tilde || near(name, MAX_OK);
+        return add(k, 'maybe', guess ? `"${name}" isn't in Field's library. Did you mean ${guess}?${tilde ? ' The ~ makes it the audio-rate version.' : ''}` : `"${name}" isn't in Field's library. It may still be a real Max object: check its help file.`, guess ? (l) => { l[k] = l[k].replace(name, guess); } : null);
+      }
+      if ((name === 'scale' || name === 'zmap') && w.length >= 5) {
+        const o = w.slice(3, 5);
+        if (o.every((x) => /^-?\d+$/.test(x)) && Math.abs(+o[1] - +o[0]) <= 4) add(k, 'maybe', `${name} gives whole numbers when its output range has no decimal point, so ${o[0]} to ${o[1]} only has ${Math.abs(o[1] - o[0]) + 1} steps. Write ${o[0]}. ${o[1]}. for smooth values.`, (l) => { l[k] = l[k].replace(/^(\s*\S+\s+\S+\s+\S+\s+)(-?\d+)(\s+)(-?\d+)/, '$1$2.$3$4.'); });
+      }
+      if (name === 'metro' && w[1] !== undefined && +w[1] < 5) add(k, 'maybe', `metro ${w[1]} fires every ${w[1]} ms: very fast for messages. 10 or more is usual.`);
+      if (/~$/.test(name) && k > 0) {
+        const prev = L.slice(0, k).reverse().map((x) => x.replace(/\/\/.*$/, '').trim()).find(Boolean);
+        if (prev && /^(metro|counter|toggle|button)$/.test(prev.split(/\s+/)[0]) && !['line~', 'sig~', 'cycle~', 'phasor~', 'saw~', 'rect~', 'tri~'].includes(name)) add(k, 'note', `${prev.split(/\s+/)[0]} sends messages, ${name} works on audio. Messages into a ~ object usually set an argument.`);
+      }
+    });
+  } else if (lang === 'dsp' || lang === 'cpp') {
+    let depth = 0, paren = 0, needMath = false; const opens = [];
+    L.forEach((raw, k) => {
+      const code = raw.replace(/\/\/.*$/, '').replace(/"(?:[^"\\]|\\.)*"/g, '""'), t = code.trim(); if (!t) return;
+      for (const ch of code) { if (ch === '{') { depth++; opens.push(k); } if (ch === '}') { depth--; opens.pop(); if (depth < 0) { add(k, 'bad', 'A } with no { to close.', (l) => { l[k] = l[k].replace('}', ''); }); depth = 0; } } if (ch === '(') paren++; if (ch === ')') paren--; }
+      if (paren !== 0) { add(k, 'bad', paren > 0 ? `${paren} ( not closed on this line.` : `${-paren} ) too many on this line.`, paren > 0 ? (l) => { l[k] = l[k].replace(/;?\s*$/, ')'.repeat(paren) + (/;\s*$/.test(l[k]) ? ';' : '')); } : null); paren = 0; }
+      const endsOk = /[{};:,(]$/.test(t) || /^#/.test(t) || /^(else|do)$/.test(t) || /[=+\-*/<>&|]$/.test(t) || /^}\s*else\b.*\{?$/.test(t)
+        || /^(if|for|while|else if|switch)\b.*\)$/.test(t) || /^(public|private|protected):?$/.test(t);
+      if (!endsOk) add(k, 'bad', 'Missing ; at the end of this line.', (l) => { l[k] = l[k].replace(/\s*$/, ';'); });
+      const sp = /\b(if|for|while|switch)\(/.exec(code);
+      if (sp) add(k, 'note', `Most people write "${sp[1]} (" with a space. It works either way.`, (l) => { l[k] = l[k].replace(`${sp[1]}(`, `${sp[1]} (`); });
+      if (/[\w\])]=(?!=)[\w(-]/.test(code)) add(k, 'note', 'Spaces around = make it easier to read.', (l) => { l[k] = l[k].replace(/([\w\])])=(?!=)([\w(-])/g, '$1 = $2'); });
+      if (lang === 'dsp') {
+        const low = /^(param|history|delay|data|buffer)\b/.exec(t);
+        if (low) add(k, 'bad', `GenExpr declarations start with a capital: ${low[1][0].toUpperCase() + low[1].slice(1)}.`, (l) => { l[k] = l[k].replace(low[1], low[1][0].toUpperCase() + low[1].slice(1)); });
+        const declared = new Set(L.flatMap((x) => [...x.matchAll(/\b(?:Param|History|Delay|Data|Buffer)\s+(\w+)/gi)].map((m) => m[1])));
+        for (const m of code.matchAll(/\b([a-z_]\w*)\s*\(/g)) {
+          if (declared.has(m[1])) continue;
+          if (DSP_FN[m[1]] || ['if', 'for', 'while'].includes(m[1]) || L.some((x) => new RegExp(`\\b${m[1]}\\s*\\([^)]*\\)\\s*\\{`).test(x))) continue;
+          const g = near(m[1], Object.keys(DSP_FN));
+          add(k, 'maybe', `${m[1]}() isn't a GenExpr operator I know.${g ? ` Did you mean ${g}?` : ''}`, g ? (l) => { l[k] = l[k].replace(new RegExp(`\\b${m[1]}\\s*\\(`), g + '('); } : null);
+        }
+        if (/\bout\d\b/.test(code) && !/=/.test(code)) add(k, 'maybe', 'An out needs a value: out1 = something;');
+      } else {
+        const inc = /^#\s*include\s+([\w.]+)\s*$/.exec(t);
+        if (inc) add(k, 'bad', `#include needs <${inc[1]}> or "${inc[1]}".`, (l) => { l[k] = l[k].replace(inc[1], `<${inc[1]}>`); });
+        const fl = /\bfloat\s+\w+\s*=\s*(-?\d+\.\d+)(?!f)\b/.exec(code);
+        if (fl) add(k, 'note', `${fl[1]} on its own is a double. ${fl[1]}f keeps it a float.`, (l) => { l[k] = l[k].replace(new RegExp(`${fl[1].replace('.', '\\.')}(?!f)`), fl[1] + 'f'); });
+        const mf = /\b(sin|cos|pow|sqrt|tanh)\s*\(/.exec(code);
+        if (!needMath && mf && !L.some((x) => /#\s*include\s*<c?math(\.h)?>/.test(x))) { needMath = true; add(0, 'maybe', `${mf[1]} on line ${k + 1} needs #include <cmath> at the top.`, (l) => { if (!l.some((x) => /<cmath>/.test(x))) l.unshift('#include <cmath>'); }); }
+      }
+    });
+    if (depth > 0) add(opens[opens.length - 1], 'bad', `${depth} { not closed by the end.`, (l) => { for (let i = 0; i < depth; i++) l.push('}'); });
+  } else {
+    const stack = [];
+    L.forEach((raw, k) => {
+      for (const m of raw.replace(/<!--.*?-->/g, '').matchAll(/<(\/?)([\w!-]+)([^>]*?)(\/?)(>|$)/g)) {
+        const [, close, tagRaw, attrs, self, end] = m, tag = tagRaw.toLowerCase();
+        if (!end) { add(k, 'bad', `<${tagRaw} is missing its >.`, (l) => { l[k] = l[k].replace(/\s*$/, '>'); }); continue; }
+        for (const a of attrs.matchAll(/([\w-]+)=([^\s"'>]+)/g)) add(k, 'maybe', `Put the value in quotes: ${a[1]}="${a[2]}".`, (l) => { l[k] = l[k].replace(a[0], `${a[1]}="${a[2]}"`); });
+        if (tag === 'img' && !/\balt=/.test(attrs)) add(k, 'maybe', 'An <img> needs alt="…" to describe it.', (l) => { l[k] = l[k].replace(/<img/i, '<img alt=""'); });
+        if (close) {
+          const at = stack.map((s) => s.tag).lastIndexOf(tag);
+          if (at < 0) add(k, 'maybe', `</${tag}> closes nothing.`, (l) => { l[k] = l[k].replace(`</${tagRaw}>`, ''); });
+          else { for (const s of stack.splice(at).slice(1)) add(s.line, 'bad', `<${s.tag}> is never closed (</${tag}> came first).`, (l) => { l[s.line] = l[s.line].replace(/\s*$/, `</${s.tag}>`); }); }
+        } else if (!self && !VOID_TAGS.has(tag)) stack.push({ tag, line: k });
+      }
+    });
+    for (const s of stack) add(s.line, 'bad', `<${s.tag}> is never closed.`, (l) => { l.push(`</${s.tag}>`); });
+  }
+  return out.sort((a, b) => ({ bad: 0, maybe: 1, note: 2 }[a.level] - { bad: 0, maybe: 1, note: 2 }[b.level] || a.line - b.line));
+}
+function lev(a, b) { const d = Array.from({ length: b.length + 1 }, (_, i) => i); for (let i = 1; i <= a.length; i++) { let p = d[0]; d[0] = i; for (let j = 1; j <= b.length; j++) { const t = d[j]; d[j] = Math.min(d[j] + 1, d[j - 1] + 1, p + (a[i - 1] === b[j - 1] ? 0 : 1)); p = t; } } return d[b.length]; }
+
+// ---- hints for the line the caret is on ----
+function pCaretLine() { const ta = $('pEd'), v = ta.value, at = ta.selectionStart; const s = v.lastIndexOf('\n', at - 1) + 1, e = v.indexOf('\n', at); return { s, e: e < 0 ? v.length : e, k: v.slice(0, s).split('\n').length - 1, atEnd: at === (e < 0 ? v.length : e) }; }
+function hintsFor(lang, line) {
+  const t = line.trimStart(), ind = line.slice(0, line.length - t.length);
+  if (!t) return [];
+  if (lang === 'html') {
+    const open = /<([\w-]+)[^>]*>([^<]*)$/.exec(t);
+    if (open && !VOID_TAGS.has(open[1].toLowerCase()) && !t.includes(`</${open[1]}>`)) return [{ full: ind + t + `</${open[1]}>`, why: `close the <${open[1]}>` }];
+  }
+  const pool = HINTS[lang].filter(([, full]) => full.startsWith(t) && full !== t);
+  const exact = pool.filter(([p]) => t.startsWith(p) || p.startsWith(t));
+  return exact.slice(0, 4).map(([, full, why]) => ({ full: ind + full, why }));
+}
+function meaningOf(lang, line) {
+  const t = line.replace(/\/\/.*$/, '').trim(); if (!t) return '';
+  if (lang === 'max') { const e = lib[refFromText(t)] || lib[t.split(/\s+/)[0]]; return e ? `${e.syntax.split(/\s+/)[0]}: ${e.meaning}` : ''; }
+  if (lang === 'dsp') { const f = [...t.matchAll(/\b([a-z]\w*)\s*\(/g)].map((m) => m[1]).find((x) => DSP_FN[x]); if (f) return `${f}: ${DSP_FN[f]}`; }
+  const h = HINTS[lang].filter(([p]) => t.startsWith(p)).sort((a, b) => b[0].length - a[0].length)[0];
+  return h ? h[2] : '';
+}
+
+// ---- drawing ----
+let pIssues = [];
+function practiceAll() {
+  document.querySelectorAll('#pLangs [data-l]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.l === PS.lang));
+  $('practice').dataset.lang = PS.lang; $('pNote').textContent = LANGS[PS.lang].note;
+  const ta = $('pEd'); if (ta.value !== PS.text[PS.lang]) ta.value = PS.text[PS.lang];
+  $('pStarters').innerHTML = HINTS[PS.lang].filter((h, k, a) => PS.lang !== 'max' || ['metro', 'counter', 'scale', 'line~', 'cycle~', '*~', 'pack', 'route', 'ezdac~', 'snapshot~', 'pictslider', 'zmap'].includes(h[0]))
+    .slice(0, 14).map(([, full, why]) => `<button data-ins="${esc(full)}" title="${esc(why)}"><code>${esc(full.length > 28 ? full.slice(0, 27) + '…' : full)}</code></button>`).join('');
+  pDraw();
+}
+function pDraw() {
+  const ta = $('pEd'), lang = PS.lang, lines = ta.value.split('\n'), c = document.activeElement === ta ? pCaretLine() : null;
+  const hs = c ? hintsFor(lang, lines[c.k]) : [];
+  $('pHl').innerHTML = lines.map((l, k) => colourLine(lang, l) + (c && c.k === k && c.atEnd && hs[0] ? `<span class="k-ghost">${esc(hs[0].full.slice(l.length))}</span>` : '')).join('\n') + '\n';
+  $('pHl').scrollTop = ta.scrollTop; $('pHl').scrollLeft = ta.scrollLeft;
+  const mean = c ? meaningOf(lang, lines[c.k]) : '';
+  $('pHint').innerHTML = (hs.length ? hs.map((h, i) => `<button data-acc="${i}"><span>↹</span><code>${esc(h.full.trim())}</code></button>`).join('') : '') + (mean ? `<p>${esc(mean)}</p>` : hs.length ? '' : '<p class="muted">Type, and the usual next words show faded. Tab or tap a hint to take it.</p>');
+  $('pHint').hints = hs;
+  pIssues = checkCode(lang, ta.value);
+  const bad = pIssues.filter((x) => x.level === 'bad').length, maybe = pIssues.filter((x) => x.level === 'maybe').length;
+  $('pVerdict').className = 'pverdict ' + (bad ? 'bad' : maybe ? 'maybe' : 'good');
+  $('pVerdict').innerHTML = bad ? `<b>✕</b> ${bad} thing${bad > 1 ? 's' : ''} would stop this working` : maybe ? `<b>!</b> Probably works; ${maybe} thing${maybe > 1 ? 's' : ''} to look at` : `<b>✓</b> Should work. <span class="muted">Not tested: nothing here runs it.</span>`;
+  $('pIssues').innerHTML = pIssues.map((x, i) => `<div class="issue ${x.level === 'note' ? 'note' : x.level}"><button class="cline" data-go="${x.line}">line ${x.line + 1}</button><span>${esc(x.msg)}</span>${x.fix ? `<button data-fix="${i}">Fix</button>` : ''}</div>`).join('');
+  $('pFixAll').hidden = pIssues.filter((x) => x.fix).length < 2;
+}
+function pSet(text, caret) { const ta = $('pEd'); ta.value = text; PS.text[PS.lang] = text; saveP(); if (caret !== undefined) { ta.focus(); ta.setSelectionRange(caret, caret); } pDraw(); }
+function pAccept(i = 0) {
+  const h = ($('pHint').hints || [])[i]; if (!h) return false;
+  const ta = $('pEd'), c = pCaretLine(), v = ta.value; pSet(v.slice(0, c.s) + h.full + v.slice(c.e), c.s + h.full.length); return true;
+}
+function pFix(list) {
+  const l = $('pEd').value.split('\n'); for (const x of list.slice().sort((a, b) => b.line - a.line)) x.fix(l); pSet(l.join('\n'));
+}
+function initPractice() {
+  $('pLangs').innerHTML = Object.entries(LANGS).map(([k, v]) => `<button data-l="${k}" aria-pressed="false">${v.name}</button>`).join('');
+  $('pLangs').onclick = (e) => { const b = e.target.closest('[data-l]'); if (!b) return; PS.lang = b.dataset.l; saveP(); practiceAll(); };
+  const ta = $('pEd');
+  ta.oninput = () => { PS.text[PS.lang] = ta.value; saveP(); pDraw(); };
+  for (const ev of ['keyup', 'click', 'focus', 'blur']) ta.addEventListener(ev, () => pDraw());
+  ta.onscroll = () => { $('pHl').scrollTop = ta.scrollTop; $('pHl').scrollLeft = ta.scrollLeft; };
+  ta.onkeydown = (e) => {
+    if (e.key === 'Tab' && !e.shiftKey) { e.preventDefault(); if (!pAccept()) { const s = ta.selectionStart; pSet(ta.value.slice(0, s) + '  ' + ta.value.slice(ta.selectionEnd), s + 2); } }
+    if (e.key === 'Enter') { const c = pCaretLine(), ind = /^\s*/.exec(ta.value.slice(c.s, c.e))[0] + (/\{\s*$/.test(ta.value.slice(c.s, ta.selectionStart)) ? '  ' : ''); if (ind) { e.preventDefault(); const s = ta.selectionStart; pSet(ta.value.slice(0, s) + '\n' + ind + ta.value.slice(ta.selectionEnd), s + 1 + ind.length); } }
+  };
+  $('pHint').addEventListener('pointerdown', (e) => { const b = e.target.closest('[data-acc]'); if (b) { e.preventDefault(); pAccept(+b.dataset.acc); } });
+  $('pStarters').onclick = (e) => {
+    const b = e.target.closest('[data-ins]'); if (!b) return;
+    const v = ta.value, at = document.activeElement === ta ? ta.selectionEnd : v.length, eol = v.indexOf('\n', at), p = eol < 0 ? v.length : eol;
+    const ins = (v && !v.endsWith('\n') || p < v.length ? '\n' : '') + b.dataset.ins; pSet(v.slice(0, p) + ins + v.slice(p), p + ins.length);
+  };
+  $('pIssues').onclick = (e) => {
+    const f = e.target.closest('[data-fix]'), g = e.target.closest('[data-go]');
+    if (f) pFix([pIssues[+f.dataset.fix]]);
+    if (g) { const k = +g.dataset.go, at = ta.value.split('\n').slice(0, k + 1).join('\n').length; ta.focus(); ta.setSelectionRange(at, at); pDraw(); }
+  };
+  $('pFixAll').onclick = () => pFix(pIssues.filter((x) => x.fix));
+  $('pReset').onclick = () => pSet(PSTART[PS.lang]);
+  $('pClear').onclick = () => pSet('', 0);
+  $('pCopy').onclick = () => navigator.clipboard?.writeText(ta.value).then(() => { $('pVerdict').insertAdjacentHTML('beforeend', ' <span class="muted">Copied.</span>'); }, () => {});
+}
+initPractice();
 
 }
 </script>

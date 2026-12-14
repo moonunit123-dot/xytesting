@@ -6,7 +6,7 @@ const fmtN = (v) => typeof v === 'number' ? (Number.isInteger(v) ? String(v) : v
 
 // Nearest idea in Audulus, where every wire is a signal and there are no hot or cold inlets.
 const AU = {
-  slider: 'Knob node (Audulus has no slider node; a Knob does the job)', 'live.dial': 'Knob node', toggle: 'Trigger node set to toggle',
+  pictslider: 'Two Knob nodes (one for x, one for y)', slider: 'Knob node (Audulus has no slider node; a Knob does the job)', 'live.dial': 'Knob node', toggle: 'Trigger node set to toggle',
   button: 'Trigger node (momentary)', number: 'Value node to show it, Constant node to hold it', flonum: 'Value node to show it, Constant node to hold it',
   int: 'Expression node: floor(x)', float: 'Constant node', message: 'Constant node', comment: 'Text node',
   scale: 'Expression node: lo + x * (hi - lo)', zmap: 'Expression node: clamp((x - a) / (b - a), 0, 1)', clip: 'Expression node: clamp(x, lo, hi)',
@@ -104,6 +104,8 @@ function face(n) {
   if (c === 'button') return svg(w, h, '<circle cx="12" cy="12" r="7.5" fill="none" stroke="currentColor" stroke-width="1.5"/>');
   if (c === 'slider') { const f = Math.max(0, Math.min(1, (v ?? 64) / 127)), y = 4 + (h - 8) * (1 - f);
     return svg(w, h, `<rect x="7" y="4" width="6" height="${h - 8}" fill="none" stroke="var(--ink3)"/><rect x="7" y="${y}" width="6" height="${h - 4 - y}" fill="currentColor"/><rect x="2" y="${y - 2}" width="16" height="4" fill="currentColor"/>`); }
+  if (c === 'pictslider') { const m = mem.get(n.id) || {}, x = 4 + (w - 8) * (m.x ?? 64) / 127, y = 4 + (h - 8) * (1 - (m.y ?? 64) / 127);
+    return svg(w, h, `<rect x="4" y="4" width="${w - 8}" height="${h - 8}" fill="var(--paper2)" stroke="var(--ink3)"/><line x1="${x}" y1="4" x2="${x}" y2="${h - 4}" stroke="var(--rule)"/><line x1="4" y1="${y}" x2="${w - 4}" y2="${y}" stroke="var(--rule)"/><circle cx="${x}" cy="${y}" r="6" fill="currentColor"/><text x="${w - 6}" y="${h - 7}" text-anchor="end" font-size="8" fill="var(--ink3)" font-family="monospace">${Math.round(m.x ?? 64)} ${Math.round(m.y ?? 64)}</text>`); }
   if (c === 'live.dial') { const f = Math.max(0, Math.min(1, (v ?? 51) / 127)), r = 12, cx = 22, cy = 25, a0 = 0.75 * Math.PI, a1 = 2.25 * Math.PI, a = a0 + (a1 - a0) * f;
     const pt = (t) => `${(cx + r * Math.cos(t)).toFixed(1)} ${(cy + r * Math.sin(t)).toFixed(1)}`;
     return svg(w, h, `<path d="M${pt(a0)} A${r} ${r} 0 1 1 ${pt(a1)}" fill="none" stroke="var(--rule)" stroke-width="3"/><path d="M${pt(a0)} A${r} ${r} 0 ${a - a0 > Math.PI ? 1 : 0} 1 ${pt(a)}" fill="none" stroke="currentColor" stroke-width="3"/><text x="22" y="46" text-anchor="middle" font-size="8" fill="currentColor" font-family="monospace">${esc(fmtN(v ?? 51))}</text>`); }
@@ -140,7 +142,7 @@ function nodeHTML(n, ghost) {
     const sn = cd && drag?.snap && drag.snap.n.id === n.id && drag.snap.i === j;
     return `<i class="port ${dir} ${kind === 'cold' ? 'cold' : kind === 'signal' ? 'signal' : ''} ${cd ? 'cand-' + cd.level : ''} ${sn ? 'snap' : ''}" style="left:${portX(n, j, list.length) - n.x}px"></i>`;
   }).join('');
-  const v = vals.get(n.id), showVal = v !== undefined && !['number', 'flonum', 'live.dial', 'slider', 'toggle', 'scope~', 'multislider'].includes(c) && !n.device;
+  const v = vals.get(n.id), showVal = v !== undefined && !['number', 'flonum', 'live.dial', 'slider', 'pictslider', 'toggle', 'scope~', 'multislider'].includes(c) && !n.device;
   const fv = faceView && ghost === undefined, outside = fv && (n.p[0] + W(n) > state.face.w || n.p[1] + H(n) > state.face.h);
   const klass = ['node', ghost !== undefined ? 'ghost' : '', (sel?.type === 'node' && sel.id === n.id) || (sel?.type === 'nodes' && sel.ids.includes(n.id)) ? 'sel' : '', n.on === false ? 'off' : '', outside ? 'outside' : ''].join(' ');
   return `<div class="${klass}" data-id="${ghost !== undefined ? '' : n.id}" data-c="${esc(c)}" ${ghost !== undefined ? `data-ghost="${ghost}"` : ''} style="left:${fv ? n.p[0] : n.x}px;top:${fv ? n.p[1] - 16 : n.y}px">`
@@ -293,6 +295,10 @@ function recv(n, i, v, d) {
     case 'toggle': m.v = v === 'bang' ? (m.v ? 0 : 1) : num ? 1 : 0; out(0, m.v); break;
     case 'button': flash(n); out(0, 'bang'); break;
     case 'slider': m.v = Math.max(0, Math.min(127, Math.trunc(num) || 0)); out(0, m.v); break;
+    case 'pictslider': { const c7 = (x) => Math.max(0, Math.min(127, Math.round(x) || 0));
+      if (v === 'bang') { send(n, 1, m.y ?? 64, d); send(n, 0, m.x ?? 64, d); break; }
+      if (i === 1) { m.y = c7(num); send(n, 1, m.y, d); } else { m.x = c7(num); send(n, 0, m.x, d); }
+      show(n, `${m.x ?? 64} ${m.y ?? 64}`); break; }
     case 'live.dial': m.v = Math.max(0, Math.min(127, num || 0)); show(n, m.v); send(n, 1, m.v / 127, d); send(n, 0, m.v, d); break;
     case 'scale': case 'zmap': {
       const a = m.args || (m.args = (n.ref === 'scale' ? [0, 127, 0, 1] : [0, 127, 0, 1]).map((x, j) => w[j] !== undefined ? +w[j] : x));
@@ -336,17 +342,24 @@ function play(n, e, phase) {
     if (c === 'toggle') recv(n, 0, 'bang', 0);
     else if (c === 'button' || c === 'message') recv(n, 0, 'bang', 0);
     else if (c === 'slider') { const w = toWorld(e); recv(n, 0, Math.round(127 * (1 - (w[1] - boxT(n) - 4) / (H(n) - 8))), 0); }
+    else if (c === 'pictslider') setXY(n, e);
     if (c === 'multislider') { setStep(n, e); return true; }
-    return ['slider', 'live.dial', 'number', 'flonum'].includes(c);
+    return ['slider', 'pictslider', 'live.dial', 'number', 'flonum'].includes(c);
   }
   const dy = (m.y0 - e.clientY) / view.z;
   if (c === 'multislider') return setStep(n, e);
+  if (c === 'pictslider') return setXY(n, e);
   if (c === 'slider') { const w = toWorld(e); recv(n, 0, Math.round(127 * (1 - (w[1] - boxT(n) - 4) / (H(n) - 8))), 0); }
   else if (c === 'live.dial') recv(n, 0, Math.round(Math.max(0, Math.min(127, m.v0 + dy))), 0);
   else if (c === 'number') recv(n, 0, Math.round(m.v0 + dy / 2), 0);
   else if (c === 'flonum') recv(n, 0, Math.round((m.v0 + dy / 100) * 1000) / 1000, 0);
 }
 
+function setXY(n, e) {
+  const w = toWorld(e), [bw, bh] = UI_SIZE.pictslider, f = (t) => Math.max(0, Math.min(127, Math.round(127 * t)));
+  const x = f((w[0] - boxL(n) - 4) / (bw - 8)), y = f(1 - (w[1] - boxT(n) - 4) / (bh - 8));
+  recv(n, 1, y, 0); recv(n, 0, x, 0);
+}
 function setStep(n, e) {
   const m = mm(n), st = m.s || (m.s = STEPS.slice()), [wx, wy] = toWorld(e);
   const k = Math.max(0, Math.min(st.length - 1, Math.floor((wx - boxL(n)) / (W(n) / st.length))));
@@ -486,7 +499,7 @@ function deleteSelected() {
 // ---------- interface frame (Max presentation mode) ----------
 // Each box keeps its patch position (x, y) and, once shown in the interface, a frame position n.p.
 let faceView = false;
-const CONTROLS = new Set(['toggle', 'button', 'slider', 'number', 'flonum', 'live.dial', 'v8ui', 'jsui', 'multislider', 'scope~', 'ezdac~']);
+const CONTROLS = new Set(['toggle', 'button', 'slider', 'pictslider', 'number', 'flonum', 'live.dial', 'v8ui', 'jsui', 'multislider', 'scope~', 'ezdac~']);
 const isControl = (n) => CONTROLS.has(cls(n)) && !n.device;
 const canShow = (n) => isControl(n) || ['comment', 'message'].includes(cls(n));
 const inFace = (n) => !!n.p && !n.hideUI;
@@ -559,7 +572,8 @@ function openNode(n) {
     <div class="lane"><b>Message</b><code>in ${esc(e.msg.in)} → out ${esc(e.msg.out)}</code></div>
     <div class="lane"><b>Ports</b><ul style="margin:4px 0;padding-left:18px;font-size:14px">${ports(e.inputs, 'in')}${ports(e.outputs, 'out')}</ul></div>
     <div class="lane"><b>In Audulus</b><span class="au">${esc(AU[n.ref] || 'No direct Audulus node: sketch it with Expression nodes.')}</span></div>
-    <div class="row"><button id="fDup">Duplicate</button><button id="fOff">${n.on === false ? 'Turn on' : 'Turn off'}</button><button id="fDel">Delete</button></div>`, (b) => {
+    <div class="row"><button id="fTrace">Trace in console</button><button id="fDup">Duplicate</button><button id="fOff">${n.on === false ? 'Turn on' : 'Turn off'}</button><button id="fDel">Delete</button></div>`, (b) => {
+    b.querySelector('#fTrace').onclick = () => { closeSheet(); C.src = 'max:' + n.id; C.mode = 'trace'; saveC(); showTab('console'); };
     b.querySelector('#fName').onchange = (ev) => { n.name = ev.target.value.trim() || n.name; commit('Renamed.'); };
     b.querySelector('#fText').onchange = (ev) => { const lost = retext(n, ev.target.value.trim()); mem.delete(n.id); commit(lost ? `Changed. ${lost} wire${lost > 1 ? 's' : ''} no longer fit and were removed.` : 'Changed.'); openNode(n); };
     b.querySelector('#fDup').onclick = () => { const m = add(n.ref, n.x + 30, n.y + 40, n.name, n.syntax); sel = { type: 'node', id: m.id }; closeSheet(); commit('Duplicated.'); };
@@ -582,7 +596,7 @@ function openEdge(k) {
   });
 }
 let addCat = 'All';
-const COMMON = ['number', 'flonum', 'toggle', 'button', 'slider', 'live.dial', 'message', 'metro', 'scale', 'line~', '*~', 'print'];
+const COMMON = ['number', 'flonum', 'toggle', 'button', 'slider', 'pictslider', 'live.dial', 'message', 'metro', 'scale', 'line~', '*~', 'print'];
 const center = () => { const st = $('stage'); return [(st.clientWidth / 2 - view.x) / view.z - 30, (st.clientHeight / 3 - view.y) / view.z]; };
 function openAdd(q = '') {
   const cats = ['All', ...new Set(entries.map((e) => e.cat))];

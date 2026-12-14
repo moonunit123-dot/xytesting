@@ -11,7 +11,7 @@
 </head>
 <body>
 <header class="top">
-  <nav class="tabs" aria-label="View"><button data-tab="patch" aria-pressed="true">Patch</button><button data-tab="math" aria-pressed="false">Math</button></nav>
+  <nav class="tabs" aria-label="View"><button data-tab="patch" aria-pressed="true">Patch</button><button data-tab="math" aria-pressed="false">Math</button><button data-tab="console" aria-pressed="false">Console</button></nav>
   <input id="title" aria-label="Patch title" spellcheck="false">
   <button id="checkBtn" class="pill" aria-label="Check the patch"><i id="checkDot"></i><span id="checkTxt">Check</span></button>
 </header>
@@ -57,6 +57,43 @@
   <pre id="xChain"></pre>
   <div class="row"><button class="primary" id="xAdd">Add to patch</button><button id="xCopy">Copy</button><span id="xMsg" class="muted" style="align-self:center"></span></div>
   </div>
+</section>
+
+<section id="console" hidden aria-label="Console">
+  <div class="seg" id="cMode"><button data-m="script">Script</button><button data-m="trace">Trace</button><button data-m="practice">Practice</button></div>
+  <div id="cMain">
+  <label class="mlab" for="cSrc">Snippet from your patch</label>
+  <select id="cSrc"></select>
+  <div class="ctools"><button id="cReset">Reset</button><button id="cCopy">Copy</button><button id="cSave">Save as phrase</button><button id="cAdd">Add to patch</button></div>
+  <p id="cNote" class="muted"></p>
+  <div class="ced"><pre id="cLayer" aria-hidden="true"></pre><textarea id="cEd" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="Snippet editor"></textarea></div>
+  <span id="cMsg" class="muted" role="status" style="font-size:13px;min-height:18px;margin-top:4px"></span>
+  <div id="cAssist" class="cassist" aria-live="polite"></div>
+  <h3>My phrases</h3>
+  <div id="cPhrases" class="phr"></div>
+  <h3>Colour key</h3>
+  <pre class="ckey"><span class="k-kw">object or keyword</span>  [pack  const  function
+<span class="k-nu">number</span>  0.  50  127
+<span class="k-ar">placeholder</span>  $f1  $1
+<span class="k-st">text in quotes</span>  "build"
+<span class="k-sym">symbol</span>  [ ] ( ) { } ; ~ . -&gt;
+<span class="k-cm">comment</span>  // a note
+<span class="bad">wrong</span>  <span class="gh">faded: still to type</span></pre>
+  <p class="muted" style="font-size:13px">Nothing here runs. Max text in brackets draws a box; in Max you type only what is inside.</p>
+  </div>
+  <div id="practice" hidden>
+  <div id="pLangs" class="seg"></div>
+  <p id="pNote" class="muted"></p>
+  <div class="ped"><pre id="pHl" aria-hidden="true"></pre><textarea id="pEd" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="Practice code"></textarea></div>
+  <div id="pHint" aria-live="polite"></div>
+  <div id="pVerdict" class="pverdict" role="status"></div>
+  <div id="pIssues"></div>
+  <div class="row"><button id="pFixAll" class="primary" hidden>Fix all</button><button id="pCopy">Copy</button><button id="pReset">Example</button><button id="pClear">Clear</button></div>
+  <h3>Common lines</h3>
+  <div id="pStarters" class="cstarters"></div>
+  <p class="muted">This checks spelling and shape only. Nothing is run or compiled, so a tick means "should work", not "tested".</p>
+  </div>
+  <div id="cKeys" class="ckeys" hidden aria-label="Symbol keys"><button data-k="  " aria-label="Tab: two spaces">⇥</button><button data-k="~">~</button><button data-k="[">[</button><button data-k="]">]</button><button data-k="{">{</button><button data-k="}">}</button><button data-k="(">(</button><button data-k=")">)</button><button data-k=";">;</button><button data-k="$">$</button><button data-k='"'>"</button></div>
 </section>
 
 <p id="status" role="status" aria-live="polite"></p>

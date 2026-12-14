@@ -141,3 +141,15 @@ test('interface frame exports as Max presentation mode', () => {
   assert.deepEqual(checkPatch(s).errors, []);
   assert.equal(toMaxpat({ ...s, face: undefined }).patcher.openinpresentation, undefined);
 });
+
+test('pictslider is a real XY control with two outlets', () => {
+  const s = { nodes: [
+    { id: 1, ref: 'pictslider', x: 20, y: 20, name: 'XY', syntax: 'pictslider', desc: '', on: true, p: [8, 8] },
+    { id: 2, ref: 'pack', x: 20, y: 160, name: 'Join', syntax: 'pack 0 0', desc: '', on: true },
+  ], edges: [{ a: 1, o: 0, b: 2, i: 0 }, { a: 1, o: 1, b: 2, i: 1 }], notes: [], collection: [], next: 3, face: { kind: 'live', w: 300, h: 169 } };
+  assert.ok(validState(s));
+  const b = toMaxpat(s).patcher.boxes.find((x) => x.box.id === 'obj-1').box;
+  assert.equal(b.maxclass, 'pictslider'); assert.equal(b.numoutlets, 2);
+  assert.deepEqual(b.presentation_rect, [8, 8, 100, 100]);
+  assert.deepEqual(checkPatch(s).errors, []);
+});

@@ -27,9 +27,10 @@ Logged 14 Dec 2026. Parked by Paddy: do these in the desktop Lab (`tools/lab/`) 
 - Reuse `tools/companion/audio.js` (Web Audio) in the Lab's Play mode; move it to `tools/lab/` so both share one copy.
 
 
-## Proposed for the companion (waiting for a go)
+## Companion proposals: done 15 Dec 2026
 
-Raised by Paddy in an artifact comment, 14 Dec 2026. Plan sent in the thread; my pick was both, `pictslider` first.
+Both built and published: the `pictslider` XY pad, and the console as a Practice mode merged with the Script and Trace console Paddy had built in a claude.ai chat (that chat version is now in the repo as `tools/companion/console.js`).
 
-- **`pictslider` (about 20 min):** Max's stock XY control. Two outlets (x, y), one knob. Drawn in Patching and in the Interface frame, moves in Play, exports to Max.
-- **Script console (about 45 to 60 min):** a Console tab with a Max / DSP / C++ / HTML switch. Colour per language, faded hints for the usual next word or line, gentle fixes (missing spaces, `;`, brackets, unknown Max objects), a starter list of common lines, and a green tick meaning "should work". Nothing runs. Paddy has a similar tool elsewhere; match its feel if he points to it.
+## 7. XY pad and Console in the Lab (about 30 min)
+- `pictslider` is already in `library.mjs`, so the Lab can add and export it; it still needs a face and dragging in the Lab canvas.
+- The Console (Script, Trace, Practice) is companion-only for now.

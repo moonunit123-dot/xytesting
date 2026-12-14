@@ -15,7 +15,7 @@ export function outRange(state, n, o, depth = 0) {
   if (!n || depth > 6) return null;
   const a = args(n);
   switch (n.ref) {
-    case 'slider': return [0, 127, true];
+    case 'slider': case 'pictslider': return [0, 127, true];
     case 'toggle': return [0, 1, true];
     case 'random': return Number.isFinite(a[0]) ? [0, a[0] - 1, true] : null;
     case 'scale': case 'zmap': return a.length >= 4 && a.every(Number.isFinite) ? [Math.min(a[2], a[3]), Math.max(a[2], a[3]), !sendsFloat(n)] : null;
@@ -123,6 +123,7 @@ export function rateCable(state, a, o, b, i, { existing = false } = {}) {
 
 // Boxes worth adding after an outlet: shown as faded suggestions.
 const NEXT = {
+  pictslider: [['scale', 'scale 0 127 0. 1.', 'make x or y 0 to 1'], ['pack', 'pack 0 0', 'join x and y into one list'], ['number', 'number', 'see the value']],
   slider: [['scale', 'scale 0 127 0. 1.', 'make it 0 to 1'], ['number', 'number', 'see the value']],
   toggle: [['metro', 'metro 250', 'start a pulse'], ['gate', 'gate 1', 'open a gate']],
   metro: [['button', 'button', 'see the pulse'], ['random', 'random 12', 'a random number each pulse']],

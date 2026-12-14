@@ -46,6 +46,12 @@ E({ id: 'slider', name: 'Slider', key: 'S', cat: 'Boxes', maxclass: 'slider', sy
   msg: { in: '64', out: '64' },
   js: 'outlet(0, Math.round(pos * 127));',
   related: ['scale', 'zmap'] });
+E({ id: 'pictslider', name: 'XY pad', key: 'N', cat: 'Boxes', maxclass: 'pictslider', syntax: 'pictslider',
+  meaning: "Max's stock XY control. Drag the knob: left outlet sends x, right sends y, 0 to 127 each.", args: 'Inspector: horizontal and vertical range, knob and background pictures.',
+  inputs: [p('x'), p('y')], outputs: [p('x'), p('y')],
+  msg: { in: 'drag', out: '64 and 32' },
+  js: 'outlet(1, Math.round((1 - py) * 127));\noutlet(0, Math.round(px * 127));',
+  related: ['pack', 'scale', 'slider'] });
 E({ id: 'comment', name: 'Comment', key: 'C', cat: 'Boxes', maxclass: 'comment', syntax: 'Comment',
   meaning: 'Text on the patch. Does nothing.', args: 'Text.',
   inputs: [], outputs: [],
@@ -362,7 +368,7 @@ E({ id: 'midiparse', name: 'MIDI bytes to notes', key: 'N', cat: 'MIDI', maxclas
 export const lib = Object.fromEntries(entries.map((e) => [e.id, e]));
 
 // Default sizes of Max's UI objects [width, height], so the Lab draws them and Build places them alike.
-export const UI_SIZE = { toggle: [24, 24], button: [24, 24], slider: [20, 100], number: [50, 22], flonum: [56, 22], 'live.dial': [44, 48], v8ui: [64, 64], jsui: [64, 64], 'ezdac~': [36, 36], 'scope~': [130, 80], multislider: [120, 60] };
+export const UI_SIZE = { toggle: [24, 24], button: [24, 24], slider: [20, 100], pictslider: [100, 100], number: [50, 22], flonum: [56, 22], 'live.dial': [44, 48], v8ui: [64, 64], jsui: [64, 64], 'ezdac~': [36, 36], 'scope~': [130, 80], multislider: [120, 60] };
 
 // Does this box send decimals? Used to warn when floats land in whole-number boxes.
 export const sendsFloat = (n) => {

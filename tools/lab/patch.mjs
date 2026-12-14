@@ -6,7 +6,7 @@
 import { entryOf, lib, UI_SIZE, inletKind } from './library.mjs';
 import { rateCable } from './rules.mjs';
 
-const UI = new Set(['number', 'flonum', 'message', 'button', 'toggle', 'slider', 'comment', 'live.dial', 'v8ui', 'jsui']);
+const UI = new Set(['number', 'flonum', 'message', 'button', 'toggle', 'slider', 'pictslider', 'comment', 'live.dial', 'v8ui', 'jsui']);
 export const nid = (n) => 'N' + String(n.id).padStart(3, '0');
 const boxId = (n) => 'obj-' + n.id;
 const escapeText = (t) => t.replace(/([,;])/g, '\\$1');
